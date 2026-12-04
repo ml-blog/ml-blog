@@ -1,0 +1,20 @@
+---
+import Social from "@/components/Social.astro";
+import config from "@/config/config.json";
+import social from "@/config/social.json";
+import { markdownify } from "@/lib/utils/textConverter";
+---
+
+<footer class="bg-light dark:bg-darkmode-light">
+  <div class="container">
+    <div
+      class="flex flex-col items-center gap-2 py-6 text-center"
+    >
+      <Social source={social.main} className="social-icons" />
+      <p
+        class="text-xs text-text-light dark:text-darkmode-text-light"
+        set:html={markdownify(config.params.copyright)}
+      />
+    </div>
+  </div>
+</footer>

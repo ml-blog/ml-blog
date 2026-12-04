@@ -1,0 +1,650 @@
+---
+import { getCollection } from "astro:content";
+import features from "@/config/features.json";
+import likes from "@/data/likes.json";
+import Base from "@/layouts/Base.astro";
+import { authorName, getAuthorMap, getAuthors } from "@/lib/authors";
+import { getListPage, getSinglePage } from "@/lib/contentParser.astro";
+import dateFormat from "@/lib/utils/dateFormat";
+import { plainify, slugify } from "@/lib/utils/textConverter";
+import PageHeader from "@/partials/PageHeader.astro";
+import type { TownData } from "@/features/town/types";
+
+// 마을에 놓을 데이터를 빌드할 때 모아 둔다
+const posts = await getSinglePage("blog");
+const authors = await getAuthors();
+const authorMap = await getAuthorMap();
+const thisWeek = (await getListPage("homepage", "-index")).data.this_week;
+// 참여자별 src/participants/<id>/profile.json
+const profiles = new Map((await getCollection("profiles")).map((p) => [p.id, p.data]));
+
+const town: TownData = {
+  posts: posts.map((p) => ({
+    id: p.id,
+    title: p.data.title,
+    summary: p.data.description || plainify(p.body?.slice(0, 120) ?? ""),
+    author: p.data.author,
+    authorName: authorName(authorMap, p.data.author),
+    category: p.data.categories?.[0] ?? "Others",
+    categoryUrl: `/categories/${slugify(p.data.categories?.[0] ?? "Others")}`,
+    date: (p.data.date ?? new Date(0)).toISOString(),
+    url: `/blog/${p.id}`,
+  })),
+  authors: authors.map((a) => {
+    const profile = profiles.get(a.id);
+    return {
+      id: a.id,
+      name: a.data.title,
+      image: a.data.image,
+      description: a.data.description,
+      music: a.data.music,
+      url: `/authors/${a.id}`,
+      greeting: profile?.greeting || undefined,
+      nowReading: profile?.now_reading || undefined,
+      look: profile?.avatar,
+      lab: profile?.lab,
+    };
+  }),
+  thisWeek: thisWeek?.paper
+    ? {
+        paper: thisWeek.paper,
+        link: thisWeek.link,
+        presenter: thisWeek.presenter ? authorName(authorMap, thisWeek.presenter) : undefined,
+        date: thisWeek.date ? dateFormat(thisWeek.date) : undefined,
+      }
+    : undefined,
+  likes: likes as Record<string, number>,
+  // 실험실 의견 게시판 (giscus)
+  comments: features.comments.enable
+    ? {
+        repo: features.comments.repo,
+        repoId: features.comments.repo_id,
+        category: features.comments.category,
+        categoryId: features.comments.category_id,
+        lang: features.comments.lang,
+      }
+    : undefined,
+  realtime: {
+    supabaseUrl: features.town.supabase_url || undefined,
+    supabaseKey: features.town.supabase_anon_key || undefined,
+  },
+};
+---
+
+<Base title="Town" description="논문 마을을 돌아다니며 도서관에서 논문을 고르고, 자리에 앉아 추천을 받고, 실험실에 의견을 남겨 보세요">
+  <PageHeader title="Town" />
+  <section class="pb-16 pt-8">
+    <div class="container">
+      <div id="town-root" class="town" data-town={JSON.stringify(town)}>
+        <div class="town-toolbar">
+          <div class="town-search">
+            <input
+              data-town-search
+              type="search"
+              placeholder="논문 찾아 순간이동…"
+              aria-label="논문 검색"
+              autocomplete="off"
+            />
+            <ul data-town-results class="town-results" hidden></ul>
+          </div>
+          <div class="town-me">
+            <button type="button" data-town-edit class="town-edit" aria-expanded="false" aria-controls="town-editor" aria-label="내 캐릭터 꾸미기" title="캐릭터 꾸미기"></button>
+            <input data-town-name maxlength="12" aria-label="내 이름" />
+            <div id="town-editor" data-town-editor class="town-editor" hidden>
+              <p class="town-editor-title">내 캐릭터 꾸미기</p>
+              <div data-town-options class="town-options"></div>
+            </div>
+          </div>
+          <div class="town-emotes" aria-label="이모티콘">
+            <button type="button" data-emote="👋" title="1">👋</button>
+            <button type="button" data-emote="❤️" title="2">❤️</button>
+            <button type="button" data-emote="😂" title="3">😂</button>
+            <button type="button" data-emote="💡" title="4">💡</button>
+          </div>
+        </div>
+
+        <div class="town-stage">
+          <canvas data-town-canvas tabindex="0" aria-label="논문 마을"></canvas>
+          <p data-town-status class="town-status"></p>
+          <canvas data-town-minimap class="town-minimap" aria-label="미니맵"></canvas>
+          <div data-town-panel class="town-panel" hidden></div>
+        </div>
+
+        <p class="town-help">
+          <kbd>방향키</kbd>/<kbd>WASD</kbd> 또는 클릭으로 이동 · 가까이 가서 <kbd>Enter</kbd> · 의자에 앉으면 읽을 논문 추천(<kbd>R</kbd> 다른 추천, <kbd>Esc</kbd> 일어나기) · <kbd>1</kbd>~<kbd>4</kbd> 이모티콘
+        </p>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { mountTown } from "@/features/town/game";
+
+  let destroy: (() => void) | undefined;
+  const start = () => {
+    destroy?.();
+    destroy = undefined;
+    const root = document.getElementById("town-root");
+    if (root) destroy = mountTown(root);
+  };
+  document.addEventListener("astro:page-load", start);
+  document.addEventListener("astro:before-swap", () => {
+    destroy?.();
+    destroy = undefined;
+  });
+</script>
+
+<style is:global>
+  .town-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+  }
+  .town-search {
+    position: relative;
+    flex: 1 1 16rem;
+  }
+  .town-search input,
+  .town-me input {
+    width: 100%;
+    border: 1px solid var(--color-border);
+    border-radius: 0.375rem;
+    background: var(--color-body);
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+  }
+  .town-results {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 0.375rem;
+    background: var(--color-body);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+    overflow: hidden;
+  }
+  .town-results button {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.55rem 0.75rem;
+    text-align: left;
+    font-size: 0.875rem;
+  }
+  .town-results button:hover {
+    background: var(--color-light);
+  }
+  .town-results small,
+  .town-results-empty {
+    color: var(--color-text-light);
+    font-size: 0.75rem;
+    padding: 0.55rem 0.75rem;
+  }
+  .town-me {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 11rem;
+  }
+  .town-edit {
+    width: 2.1rem;
+    height: 2.1rem;
+    image-rendering: pixelated;
+    flex: none;
+    border-radius: 9999px;
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 1px var(--color-border);
+  }
+  .town-edit:hover,
+  .town-edit[aria-expanded="true"] {
+    box-shadow: 0 0 0 2px #1c1c1e;
+  }
+  .town-editor {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + 6px);
+    right: 0;
+    width: max-content;
+    max-width: calc(100vw - 2rem);
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+    background: var(--color-body);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+    padding: 0.7rem 0.8rem;
+  }
+  .town-editor-title {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--color-text-light);
+    margin-bottom: 0.45rem;
+  }
+  .town-options {
+    display: flex;
+    gap: 0.9rem;
+    align-items: flex-start;
+  }
+  .town-editor-preview {
+    width: 96px;
+    image-rendering: pixelated;
+    border-radius: 0.5rem;
+    background: #eef6e4;
+    padding: 0.4rem 0;
+  }
+  .town-editor-parts {
+    display: grid;
+    gap: 0.45rem;
+  }
+  .town-editor-row {
+    display: grid;
+    grid-template-columns: 5.2rem 1fr;
+    align-items: center;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--color-text-light);
+  }
+  .town-editor-row > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+  .town-part {
+    width: 2.4rem;
+    height: 2.1rem;
+    border-radius: 0.4rem;
+    border: 1px solid var(--color-border);
+    background: #faf6ee;
+    overflow: hidden;
+  }
+  .town-part img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    image-rendering: pixelated;
+  }
+  .town-part[aria-pressed="true"] {
+    border-color: #1c1c1e;
+    box-shadow: 0 0 0 1px #1c1c1e;
+    background: #fff4cf;
+  }
+  .town-swatch {
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 9999px;
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 1px var(--color-border);
+  }
+  .town-swatch[aria-pressed="true"] {
+    box-shadow: 0 0 0 2px #1c1c1e;
+  }
+  .town-emotes {
+    display: flex;
+    gap: 0.25rem;
+  }
+  .town-emotes button {
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.375rem;
+    font-size: 1.05rem;
+  }
+  .town-emotes button:hover {
+    background: var(--color-light);
+  }
+  .town-stage {
+    position: relative;
+    overflow: hidden;
+    border-radius: 0.5rem;
+    border: 1px solid var(--color-border);
+  }
+  .town-stage canvas[data-town-canvas] {
+    display: block;
+    width: 100%;
+    height: min(72vh, 640px);
+    min-height: 420px;
+    touch-action: none;
+    outline: none;
+    cursor: pointer;
+  }
+  .town-status {
+    position: absolute;
+    top: 0.75rem;
+    left: 0.75rem;
+    border-radius: 0.375rem;
+    background: rgba(255, 255, 255, 0.9);
+    padding: 0.3rem 0.6rem;
+    font-size: 0.75rem;
+    color: #1c1c1e;
+  }
+  .town-minimap {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    width: 150px;
+    height: 150px;
+    border-radius: 0.375rem;
+    background: rgba(255, 255, 255, 0.85);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+    cursor: pointer;
+  }
+  /* 카드: 마을 그림과 같은 굵은 외곽선 + 크림색 종이 */
+  .town-panel {
+    position: absolute;
+    left: 50%;
+    bottom: 0.9rem;
+    max-height: calc(100% - 1.8rem);
+    overflow: auto;
+    width: min(27rem, calc(100% - 1.5rem));
+    transform: translateX(-50%);
+    border: 2px solid #4b3a33;
+    border-radius: 14px;
+    background: #ffffff;
+    box-shadow: 0 4px 0 #4b3a33;
+    padding: 0.9rem 1rem 0.85rem;
+    color: #6b5a4e;
+    font-size: 0.85rem;
+    line-height: 1.5;
+  }
+  .town-panel-inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.6rem 1rem;
+  }
+  .town-panel-main {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+  .town-panel-inline > .town-panel-actions {
+    flex: none;
+    margin: 0 0 0 auto;
+  }
+  .town-panel-kicker {
+    display: inline-block;
+    margin-bottom: 0.3rem;
+    border-radius: 9999px;
+    background: #f3efe9;
+    padding: 0.05rem 0.55rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #8a6a4a;
+  }
+  .town-panel-title {
+    font-weight: 800;
+    color: #3b2d26;
+    font-size: 1rem;
+    line-height: 1.35;
+    word-break: keep-all;
+  }
+  .town-panel-title a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .town-panel-text {
+    margin-top: 0.15rem;
+    word-break: keep-all;
+  }
+  .town-panel-list {
+    margin-top: 0.4rem;
+    max-height: 6.5rem;
+    overflow: auto;
+  }
+  .town-panel-list li {
+    padding: 0.1rem 0;
+  }
+  .town-panel-list a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .town-panel-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.4rem;
+    margin-top: 0.65rem;
+  }
+  .town-panel .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    border: 2px solid #4b3a33;
+    border-radius: 9999px;
+    background: #fff;
+    box-shadow: 0 2px 0 #4b3a33;
+    padding: 0.3rem 0.85rem;
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: #3b2d26;
+    transition: transform 0.08s, box-shadow 0.08s;
+  }
+  .town-panel .btn-primary {
+    background: #ffd75e;
+  }
+  .town-panel .btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 0 #4b3a33;
+  }
+  .town-panel .btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 0 0 #4b3a33;
+  }
+  .town-panel .btn .opacity-60 {
+    opacity: 1;
+    border-radius: 4px;
+    background: rgba(75, 58, 51, 0.12);
+    padding: 0 0.3rem;
+    font-size: 0.65rem;
+    font-weight: 700;
+  }
+  .town-house {
+    display: flex;
+    gap: 0.85rem;
+    align-items: center;
+  }
+  .town-house-photo {
+    flex: none;
+    width: 3.6rem;
+    height: 3.6rem;
+    border-radius: 9999px;
+    overflow: hidden;
+    border: 2px solid #4b3a33;
+    background: #f3e6cf;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 1.3rem;
+    color: #3b2d26;
+  }
+  .town-house-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .town-house-body {
+    min-width: 0;
+  }
+  .town-house-reading {
+    margin-top: 0.3rem;
+    border-top: 1px dashed #e3d3b8;
+    padding-top: 0.3rem;
+    font-size: 0.78rem;
+    color: #8a7a6c;
+    word-break: keep-all;
+  }
+  .town-panel-wide {
+    width: min(44rem, calc(100% - 1.5rem));
+    top: 0.75rem;
+  }
+  .town-giscus {
+    margin-top: 0.4rem;
+  }
+  .town-pick {
+    margin-top: 0.5rem;
+    max-height: 12rem;
+    overflow: auto;
+    border-top: 1px solid rgba(0, 0, 0, 0.08);
+  }
+  .town-pick li {
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  }
+  .town-pick a {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.4rem 0.25rem;
+    border-radius: 0.25rem;
+  }
+  .town-pick a:hover,
+  .town-pick li.is-hit a {
+    background: #fff4cf;
+  }
+  .town-pick span {
+    font-weight: 700;
+    color: #2b2b2b;
+    word-break: keep-all;
+  }
+  .town-pick small {
+    flex: none;
+    color: #8a8a8a;
+    font-size: 0.75rem;
+  }
+  .town-new {
+    display: inline-block;
+    margin-right: 0.35rem;
+    border-radius: 0.25rem;
+    background: #c8574d;
+    padding: 0 0.3rem;
+    font-size: 0.65rem;
+    font-style: normal;
+    color: #fff;
+    vertical-align: 1px;
+  }
+  .town-memo-form {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.4rem;
+    border: 2px solid #4b3a33;
+    border-radius: 9999px;
+    background: #fff;
+    padding: 0.2rem 0.25rem 0.2rem 0.95rem;
+  }
+  .town-memo-form:focus-within {
+    box-shadow: 0 0 0 3px #ffe8a3;
+  }
+  .town-panel .town-memo-input {
+    flex: 1;
+    min-width: 0;
+    height: auto;
+    border: 0 !important;
+    outline: none !important;
+    box-shadow: none !important;
+    background: transparent;
+    padding: 0.2rem 0 !important;
+    font-size: 0.85rem;
+    color: #3b2d26;
+  }
+  .town-panel .town-memo-form .btn {
+    box-shadow: none;
+    padding: 0.25rem 0.8rem;
+  }
+  .town-memo-note {
+    margin-top: 0.45rem;
+    font-size: 0.72rem;
+    color: #a0928a;
+  }
+  .town-memos {
+    margin-top: 0.5rem;
+    max-height: 9rem;
+    overflow: auto;
+    display: grid;
+    gap: 0.3rem;
+  }
+  .town-memos li {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    border-radius: 0.35rem;
+    background: #fff8d6;
+    padding: 0.3rem 0.5rem;
+  }
+  .town-memos span {
+    flex: 1;
+    min-width: 0;
+    color: #3b2d26;
+    word-break: break-all;
+  }
+  .town-memos small {
+    flex: none;
+    font-size: 0.7rem;
+    color: #8a7a6c;
+  }
+  .town-memos button {
+    flex: none;
+    color: #b5524a;
+    font-weight: 800;
+  }
+  .town-help {
+    margin-top: 0.75rem;
+    font-size: 0.8rem;
+    color: var(--color-text-light);
+    word-break: keep-all;
+  }
+  .town-help kbd {
+    border: 1px solid var(--color-border);
+    border-radius: 0.25rem;
+    padding: 0 0.3rem;
+    font-size: 0.75rem;
+  }
+  /* 다크 모드 */
+  .dark .town-search input,
+  .dark .town-me input,
+  .dark .town-editor,
+  .dark .town-results {
+    background: var(--color-darkmode-body);
+    border-color: var(--color-darkmode-border);
+    color: inherit;
+  }
+  .dark .town-emotes button,
+  .dark .town-stage,
+  .dark .town-help kbd {
+    border-color: var(--color-darkmode-border);
+  }
+  .dark .town-results button:hover,
+  .dark .town-emotes button:hover {
+    background: var(--color-darkmode-light);
+  }
+  .dark .town-panel {
+    border-color: #e9dcc4;
+    background: #2b2420;
+    box-shadow: 0 4px 0 #e9dcc4;
+    color: #d8cbbb;
+  }
+  .dark .town-panel-kicker {
+    background: #3d332c;
+    color: #e9c98f;
+  }
+  .dark .town-panel-title,
+  .dark .town-pick span {
+    color: #fff;
+  }
+  .dark .town-pick a:hover,
+  .dark .town-pick li.is-hit a {
+    background: rgba(255, 215, 94, 0.15);
+  }
+  .dark .town-swatch[aria-pressed="true"] {
+    box-shadow: 0 0 0 2px #fff;
+  }
+  @media (max-width: 640px) {
+    .town-minimap {
+      width: 96px;
+      height: 96px;
+    }
+  }
+</style>

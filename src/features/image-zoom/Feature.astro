@@ -1,0 +1,25 @@
+<script>
+  const setup = () => {
+    document.querySelectorAll<HTMLImageElement>(".content img").forEach((img) => {
+      if (img.dataset.zoom) return;
+      img.dataset.zoom = "1";
+      img.addEventListener("click", () => {
+        const overlay = document.createElement("div");
+        overlay.className = "image-zoom-overlay";
+        const big = img.cloneNode() as HTMLImageElement;
+        big.removeAttribute("width");
+        big.removeAttribute("height");
+        overlay.appendChild(big);
+        const close = () => {
+          overlay.remove();
+          document.removeEventListener("keydown", onKey);
+        };
+        const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+        overlay.addEventListener("click", close);
+        document.addEventListener("keydown", onKey);
+        document.body.appendChild(overlay);
+      });
+    });
+  };
+  document.addEventListener("astro:page-load", setup);
+</script>

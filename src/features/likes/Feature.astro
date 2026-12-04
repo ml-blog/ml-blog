@@ -1,0 +1,116 @@
+---
+import likes from "@/data/likes.json";
+import { FaHeart, FaRegHeart } from "react-icons/fa6";
+const { post, slotName } = Astro.props;
+const key = `/blog/${post.id}`;
+const count = (likes as Record<string, number>)[key] ?? 0;
+---
+
+{
+  slotName === "card-meta" ? (
+    <span
+      class="like-meta inline-flex items-center gap-1"
+      title="좋아요"
+      data-like-key={key}
+      data-base-count={count}
+    >
+      <FaHeart className="h-3.5 w-3.5 text-rose-500" />
+      <span class="like-count">{count}</span>
+    </span>
+  ) : (
+    <button
+      type="button"
+      class="like-btn btn btn-outline-primary btn-sm inline-flex items-center gap-2"
+      data-like-key={key}
+      data-base-count={count}
+      aria-pressed="false"
+    >
+      <span class="like-icon-off">
+        <FaRegHeart className="h-4 w-4" />
+      </span>
+      <span class="like-icon-on hidden">
+        <FaHeart className="h-4 w-4 text-rose-500" />
+      </span>
+      좋아요 <span class="like-count font-semibold">{count}</span>
+    </button>
+  )
+}
+
+<script>
+  // 누르면 바로 하트가 채워지고 숫자가 오른다. 누른 상태는 이 브라우저(localStorage)에 기억한다.
+  // 전체 집계 숫자(src/data/likes.json)는 giscus 연결 후 리액션 수로 채워진다.
+  const STORE = "ml-blog-likes";
+  const read = (): Record<string, boolean> => {
+    try {
+      return JSON.parse(localStorage.getItem(STORE) ?? "{}");
+    } catch {
+      return {};
+    }
+  };
+
+  const render = (btn: HTMLButtonElement, liked: boolean) => {
+    const base = Number(btn.dataset.baseCount ?? 0);
+    btn.setAttribute("aria-pressed", String(liked));
+    btn.classList.toggle("is-liked", liked);
+    btn.querySelector(".like-icon-on")?.classList.toggle("hidden", !liked);
+    btn.querySelector(".like-icon-off")?.classList.toggle("hidden", liked);
+    const c = btn.querySelector(".like-count");
+    if (c) c.textContent = String(base + (liked ? 1 : 0));
+  };
+
+  const init = () => {
+    const state = read();
+    // 카드의 좋아요 숫자도 같은 상태를 따른다
+    document.querySelectorAll<HTMLElement>(".like-meta").forEach((el) => {
+      const base = Number(el.dataset.baseCount ?? 0);
+      const c = el.querySelector(".like-count");
+      if (c) c.textContent = String(base + (state[el.dataset.likeKey!] ? 1 : 0));
+    });
+    document.querySelectorAll<HTMLButtonElement>(".like-btn").forEach((btn) => {
+      const key = btn.dataset.likeKey!;
+      render(btn, !!state[key]);
+      if (btn.dataset.bound) return;
+      btn.dataset.bound = "1";
+      btn.addEventListener("click", () => {
+        const s = read();
+        s[key] = !s[key];
+        if (!s[key]) delete s[key];
+        localStorage.setItem(STORE, JSON.stringify(s));
+        render(btn, !!s[key]);
+        if (s[key]) {
+          btn.classList.remove("like-pop");
+          void btn.offsetWidth;
+          btn.classList.add("like-pop");
+        }
+      });
+    });
+  };
+
+  document.addEventListener("astro:page-load", init);
+  init();
+</script>
+
+<style is:global>
+  .like-btn.is-liked,
+  .like-btn.is-liked:hover {
+    border-color: #f43f5e;
+    background: transparent;
+    color: #f43f5e;
+  }
+  .like-pop .like-icon-on {
+    animation: like-pop 0.35s ease-out;
+  }
+  @keyframes like-pop {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.45); }
+    100% { transform: scale(1); }
+  }
+  .like-icon-on,
+  .like-icon-off {
+    display: inline-flex;
+  }
+  .like-icon-on.hidden,
+  .like-icon-off.hidden {
+    display: none;
+  }
+</style>

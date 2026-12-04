@@ -1,0 +1,22 @@
+<script>
+  const setup = () => {
+    document.querySelectorAll<HTMLPreElement>(".content pre").forEach((pre) => {
+      if (pre.parentElement?.classList.contains("code-wrap")) return;
+      const wrap = document.createElement("div");
+      wrap.className = "code-wrap";
+      pre.replaceWith(wrap);
+      wrap.appendChild(pre);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "code-copy-btn";
+      btn.textContent = "복사";
+      btn.addEventListener("click", async () => {
+        await navigator.clipboard.writeText(pre.querySelector("code")?.innerText ?? pre.innerText);
+        btn.textContent = "복사됨";
+        setTimeout(() => (btn.textContent = "복사"), 1500);
+      });
+      wrap.appendChild(btn);
+    });
+  };
+  document.addEventListener("astro:page-load", setup);
+</script>

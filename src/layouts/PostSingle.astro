@@ -1,0 +1,111 @@
+---
+import ParticipantTheme from "@/components/ParticipantTheme.astro";
+import FeatureSlot from "@/features/FeatureSlot.astro";
+import { authorName, getAuthorMap } from "@/lib/authors";
+import { getSinglePage } from "@/lib/contentParser.astro";
+import dateFormat from "@/lib/utils/dateFormat";
+import readingTime from "@/lib/utils/readingTime";
+import { humanize, markdownify, slugify } from "@/lib/utils/textConverter";
+import { render } from "astro:content";
+import { FaRegClock, FaRegFolder, FaRegUserCircle } from "react-icons/fa";
+import ImageMod from "./components/ImageMod.astro";
+
+const COLLECTION_FOLDER = "blog";
+const { post } = Astro.props;
+
+const posts = await getSinglePage(COLLECTION_FOLDER);
+const current = posts.find((p) => p.id === post.id) ?? post;
+const { Content, headings } = await render(post);
+const { title, author, categories, date } = post.data;
+const image: string | undefined = current.data.image;
+const tags: string[] = current.data.tags;
+const authors = await getAuthorMap();
+const slotProps = { post: current, posts, headings };
+---
+
+<ParticipantTheme id={author} />
+<section class="section pt-7" data-participant={author}>
+  <div class="container">
+    <div class="row justify-center">
+      <article class="lg:col-10">
+        {
+          image && (
+            <div class="mb-10">
+              <ImageMod
+                src={image}
+                height={500}
+                width={1200}
+                alt={title}
+                class="w-full rounded-2xl"
+                format="webp"
+                loading="eager"
+              />
+            </div>
+          )
+        }
+        <h1 set:html={markdownify(title)} class="mb-4 break-keep text-h3-sm md:text-h2" />
+        <ul class="mb-6">
+          <li class="mr-4 inline-block">
+            <a href={`/authors/${author}`}>
+              <FaRegUserCircle className={"mr-2 -mt-1 inline-block"} />
+              {authorName(authors, author)}
+            </a>
+          </li>
+          <li class="mr-4 inline-block">
+            <FaRegFolder className={"mr-2 -mt-1 inline-block"} />
+            {
+              categories.map((category: string, index: number) => (
+                <a href={`/categories/${slugify(category)}`}>
+                  {humanize(category)}
+                  {index !== categories.length - 1 && ","}
+                </a>
+              ))
+            }
+          </li>
+          {
+            date && (
+              <li class="mr-4 inline-block">
+                <FaRegClock className={"mr-2 -mt-1 inline-block"} />
+                {dateFormat(date)} · {readingTime(post.body ?? "")}
+              </li>
+            )
+          }
+        </ul>
+
+        <FeatureSlot name="post-top" {...slotProps} />
+        <FeatureSlot name="aside" variant="mobile" {...slotProps} />
+
+        <div class="content mb-10">
+          <Content />
+        </div>
+
+        {
+          tags.length > 0 && (
+            <div class="mb-10 flex flex-wrap items-center">
+              <h5 class="mr-3">Tags :</h5>
+              <ul>
+                {tags.map((tag: string) => (
+                  <li class="inline-block">
+                    <a
+                      class="m-1 block rounded bg-light px-3 py-1 hover:bg-primary hover:text-white dark:bg-darkmode-light dark:hover:bg-darkmode-primary dark:hover:text-text-dark"
+                      href={`/tags/${slugify(tag)}`}
+                    >
+                      #{tag}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )
+        }
+
+        <FeatureSlot
+          name="post-bottom"
+          class="flex flex-wrap items-center gap-x-3 gap-y-12 border-t border-border pt-10 dark:border-darkmode-border"
+          {...slotProps}
+        />
+      </article>
+    </div>
+
+  </div>
+</section>

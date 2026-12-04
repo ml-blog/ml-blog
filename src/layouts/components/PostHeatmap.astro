@@ -1,0 +1,154 @@
+---
+// 글 개수 잔디: 최근 1년(53주, 좁은 화면은 최근 기간만)을 주 단위 열 × 요일 행으로 그리고, 그날 올라온 글 수만큼 진하게 칠한다.
+// 빌드 시점 기준으로 계산하므로 배포할 때마다 갱신된다.
+import { getSinglePage } from "@/lib/contentParser.astro";
+
+const WEEKS = 53;
+const TZ = "Asia/Seoul";
+const dayKey = (d: Date) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d); // YYYY-MM-DD
+
+const posts = await getSinglePage("blog");
+const counts = new Map<string, number>();
+for (const p of posts) {
+  if (!p.data.date) continue;
+  const k = dayKey(new Date(p.data.date));
+  counts.set(k, (counts.get(k) ?? 0) + 1);
+}
+
+// 오늘(서울)을 마지막 열에 두고, 첫 열은 일요일부터 시작
+const today = new Date(`${dayKey(new Date())}T00:00:00Z`);
+const start = new Date(today);
+start.setUTCDate(start.getUTCDate() - today.getUTCDay() - (WEEKS - 1) * 7);
+
+type Cell = { key: string; count: number; future: boolean };
+const weeks: Cell[][] = [];
+const months: { col: number; label: string }[] = [];
+for (let w = 0; w < WEEKS; w++) {
+  const col: Cell[] = [];
+  for (let d = 0; d < 7; d++) {
+    const day = new Date(start);
+    day.setUTCDate(start.getUTCDate() + w * 7 + d);
+    const key = day.toISOString().slice(0, 10);
+    const future = day > today;
+    const count = future ? 0 : (counts.get(key) ?? 0);
+    col.push({ key, count, future });
+    if (day.getUTCDate() === 1 && !future) {
+      months.push({ col: w, label: `${day.getUTCMonth() + 1}월` });
+    }
+  }
+  weeks.push(col);
+}
+
+const level = (n: number) => (n <= 0 ? 0 : n >= 4 ? 4 : n);
+const dayLabels = ["", "월", "", "수", "", "금", ""];
+
+// 화면 폭별로 보여줄 주 수: 모바일 22주, 태블릿 44주, 데스크톱 53주(1년)
+const variants = [
+  { n: 22, cls: "md:hidden" },
+  { n: 44, cls: "hidden md:block lg:hidden" },
+  { n: WEEKS, cls: "hidden lg:block" },
+].map(({ n, cls }) => {
+  const offset = WEEKS - n;
+  const ws = weeks.slice(offset);
+  return {
+    n,
+    cls,
+    weeks: ws,
+    months: months
+      .filter((m) => m.col >= offset)
+      .map((m) => ({ ...m, col: m.col - offset })),
+    total: ws.flat().reduce((a, c) => a + c.count, 0),
+    label: n === WEEKS ? "지난 1년" : `최근 ${Math.round(n / 4.35)}개월`,
+  };
+});
+---
+
+<div class="post-heatmap">
+  {
+    variants.map((v) => (
+      <div class={v.cls}>
+        <div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <p class="text-sm">
+            {v.label} 동안{" "}
+            <strong class="text-text-dark dark:text-darkmode-text-dark">{v.total}편</strong>의 리뷰
+          </p>
+          <div class="flex items-center gap-1 text-xs text-text-light">
+            적음
+            {[0, 1, 2, 3, 4].map((l) => (
+              <span class={`hm-legend hm-${l}`} />
+            ))}
+            많음
+          </div>
+        </div>
+        <div class="hm-grid" style={`grid-template-columns: auto repeat(${v.n}, minmax(0, 1fr))`}>
+          {v.months.map((m) => (
+            <span class="hm-month" style={`grid-column:${m.col + 2};grid-row:1`}>
+              {m.label}
+            </span>
+          ))}
+          {dayLabels.map((d, i) => (
+            <span class="hm-day" style={`grid-column:1;grid-row:${i + 2}`}>
+              {d}
+            </span>
+          ))}
+          {v.weeks.map((col, w) =>
+            col.map((c, d) => (
+              <span
+                class={`hm-cell ${c.future ? "hm-empty" : `hm-${level(c.count)}`}`}
+                style={`grid-column:${w + 2};grid-row:${d + 2}`}
+                title={c.future ? undefined : `${c.key.replaceAll("-", ".")} · ${c.count}편`}
+              />
+            )),
+          )}
+        </div>
+      </div>
+    ))
+  }
+</div>
+
+<style>
+  .hm-grid {
+    display: grid;
+    gap: clamp(2px, 0.35vw, 4px);
+    width: 100%;
+  }
+  .hm-month {
+    font-size: 11px;
+    line-height: 1;
+    padding-bottom: 4px;
+    white-space: nowrap;
+    color: var(--color-text-light);
+  }
+  .hm-day {
+    font-size: 10px;
+    line-height: 1;
+    padding-right: 4px;
+    align-self: center;
+    color: var(--color-text-light);
+  }
+  .hm-cell {
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 2px;
+  }
+  .hm-legend {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+  }
+  .hm-empty {
+    background: transparent;
+  }
+  .hm-0 { background: #ececef; }
+  .hm-1 { background: #bdbdc2; }
+  .hm-2 { background: #8e8e94; }
+  .hm-3 { background: #5c5c62; }
+  .hm-4 { background: #1c1c1e; }
+  :global(.dark) .hm-0 { background: #2a2a2c; }
+  :global(.dark) .hm-1 { background: #505054; }
+  :global(.dark) .hm-2 { background: #7c7c82; }
+  :global(.dark) .hm-3 { background: #b0b0b6; }
+  :global(.dark) .hm-4 { background: #f2f2f4; }
+</style>

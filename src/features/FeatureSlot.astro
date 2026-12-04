@@ -1,0 +1,78 @@
+---
+// 슬롯 하나에 들어갈 기능 모듈을 모아 순서대로 그린다.
+// 공통 모듈:  src/features/<이름>/{feature.ts, Feature.astro}
+// 개인 모듈:  src/participants/<참여자 id>/features/<이름>/{feature.ts, Feature.astro}
+//            (참여자 파일의 features 목록에 이름이 있을 때, 그 참여자 페이지에서만)
+import featureConfig from "@/config/features.json";
+import type { FeatureMeta, SlotName } from "./types";
+
+type Mod<T> = Record<string, { default: T }>;
+const metas = import.meta.glob("/src/features/*/feature.ts", {
+  eager: true,
+}) as Mod<FeatureMeta>;
+const comps = import.meta.glob("/src/features/*/Feature.astro", {
+  eager: true,
+}) as Mod<any>;
+const pMetas = import.meta.glob(
+  "/src/participants/*/features/*/feature.ts",
+  { eager: true },
+) as Mod<FeatureMeta>;
+const pComps = import.meta.glob(
+  "/src/participants/*/features/*/Feature.astro",
+  { eager: true },
+) as Mod<any>;
+
+interface Props {
+  name: SlotName;
+  class?: string;
+  participant?: string; // 개인 기능을 찾을 참여자 id
+  personal?: string[]; // 그 참여자가 켠 개인 기능 이름
+  [key: string]: any;
+}
+const {
+  name,
+  class: className,
+  participant,
+  personal = [],
+  ...props
+} = Astro.props;
+
+const config = featureConfig as Record<string, { enable?: boolean } & any>;
+
+const common = Object.entries(metas)
+  .filter(([, m]) => m.default.slots.includes(name))
+  .filter(([, m]) => config[m.default.name]?.enable !== false)
+  .map(([path, m]) => ({
+    meta: m.default,
+    Component: comps[path.replace("feature.ts", "Feature.astro")]?.default,
+    settings: config[m.default.name] ?? {},
+  }));
+
+const own = participant
+  ? Object.entries(pMetas)
+      .filter(([path]) =>
+        path.startsWith(`/src/participants/${participant}/features/`),
+      )
+      .filter(([, m]) => m.default.slots.includes(name))
+      .filter(([, m]) => personal.includes(m.default.name))
+      .map(([path, m]) => ({
+        meta: m.default,
+        Component: pComps[path.replace("feature.ts", "Feature.astro")]?.default,
+        settings: {},
+      }))
+  : [];
+
+const items = [...common, ...own]
+  .filter((i) => i.Component)
+  .sort((a, b) => (a.meta.order ?? 50) - (b.meta.order ?? 50));
+---
+
+{
+  items.length > 0 && (
+    <div class={className} data-slot={name}>
+      {items.map(({ Component, settings }) => (
+        <Component {...props} slotName={name} settings={settings} />
+      ))}
+    </div>
+  )
+}

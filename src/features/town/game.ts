@@ -1,0 +1,1173 @@
+import {
+  COLORS,
+  FACES,
+  HAIRS,
+  HATS,
+  LABELS,
+  OUTFITS,
+  cleanLook,
+  drawPerson,
+  lookFromSeed,
+  previewUrl,
+  randomLook,
+  type Look,
+} from "./avatar";
+import {
+  FONT,
+  dayPhase,
+  drawBench,
+  drawBoard,
+  drawBubble,
+  drawBush,
+  drawDuck,
+  drawExp,
+  drawFence,
+  drawFountain,
+  drawItem,
+  drawLab,
+  drawLamp,
+  drawLibrary,
+  drawNameTag,
+  drawSignpost,
+  drawTree,
+  drawWallPaper,
+  renderBackground,
+  renderRoom,
+} from "./draw";
+import { buildExp, buildLab, buildLibrary, type Room } from "./interior";
+import { connectPresence, type PeerState, type Presence } from "./presence";
+import type { Building, Interactable, Rect, Seat, TownAuthor, TownData, TownPost } from "./types";
+import { T, buildWorld, distToRect, inRect, seeded, type World } from "./world";
+
+const SPEED = 170;
+const REACH = 30;
+const RADIUS = 9;
+const EMOTES = ["👋", "❤️", "😂", "💡"];
+const ME_KEY = "ml-blog-town-me";
+const LIKE_KEY = "ml-blog-likes";
+const READ_KEY = "ml-blog-town-read";
+const BANNERS = ["#c8574d", "#5c7fc4", "#e6b84a", "#8f7bc8"];
+
+type Actor = {
+  x: number;
+  y: number;
+  dir: number;
+  moving: boolean;
+  emote?: string;
+  emoteAt?: number;
+};
+type Npc = Actor & {
+  authorId: string;
+  name: string;
+  look: Look;
+  greeting?: string;
+  home: { x: number; y: number };
+  target: { x: number; y: number } | null;
+  wait: number;
+  latest?: TownPost;
+};
+type Peer = PeerState & { rx: number; ry: number; seen: number };
+type Focus = Interactable | Npc;
+
+const esc = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const day = (iso: string) => iso.slice(0, 10).replaceAll("-", ".");
+
+function loadMe() {
+  // 이름·모습은 브라우저에 기억하고, id 는 탭마다 따로 둔다 (같은 브라우저의 두 탭도 서로 보이게)
+  let saved: { name?: string; look?: unknown } = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(ME_KEY) ?? "{}") ?? {};
+  } catch {}
+  let id = sessionStorage.getItem(ME_KEY + "-id");
+  if (!id) {
+    id = Math.random().toString(36).slice(2, 10);
+    sessionStorage.setItem(ME_KEY + "-id", id);
+  }
+  const me = {
+    id,
+    name: saved.name || `손님-${id.slice(0, 4)}`,
+    look: cleanLook(saved.look, randomLook()),
+  };
+  localStorage.setItem(ME_KEY, JSON.stringify({ name: me.name, look: me.look }));
+  return me;
+}
+const readJson = <V>(key: string): Record<string, V> => {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? "{}") ?? {};
+  } catch {
+    return {};
+  }
+};
+const likedSet = () => new Set(Object.keys(readJson<boolean>(LIKE_KEY)));
+const readSet = () => new Set(Object.keys(readJson<number>(READ_KEY)));
+const markRead = (id: string) => {
+  const r = readJson<number>(READ_KEY);
+  r[id] = Date.now();
+  localStorage.setItem(READ_KEY, JSON.stringify(r));
+};
+
+// 연구실 화이트보드 메모 (이 브라우저에 저장)
+const MEMO_KEY = "ml-blog-town-memos";
+type Memo = { text: string; name: string; at: number };
+const loadMemos = (lab: string): Memo[] => {
+  const all = readJson<Memo[]>(MEMO_KEY);
+  return Array.isArray(all[lab]) ? all[lab] : [];
+};
+const saveMemos = (lab: string, memos: Memo[]) => {
+  const all = readJson<Memo[]>(MEMO_KEY);
+  all[lab] = memos.slice(-12);
+  localStorage.setItem(MEMO_KEY, JSON.stringify(all));
+};
+
+export function mountTown(root: HTMLElement): () => void {
+  const data: TownData = JSON.parse(root.dataset.town!);
+  const world: World = buildWorld(data);
+  const bg = renderBackground(world);
+  const catUrl = (c: string) => data.posts.find((p) => p.category === c)?.categoryUrl ?? "/categories";
+  const library = world.buildings.find((b) => b.kind === "library")!;
+
+  const canvas = root.querySelector<HTMLCanvasElement>("[data-town-canvas]")!;
+  const ctx = canvas.getContext("2d")!;
+  const mini = root.querySelector<HTMLCanvasElement>("[data-town-minimap]")!;
+  const mctx = mini.getContext("2d")!;
+  const panel = root.querySelector<HTMLElement>("[data-town-panel]")!;
+  const statusEl = root.querySelector<HTMLElement>("[data-town-status]")!;
+  const search = root.querySelector<HTMLInputElement>("[data-town-search]")!;
+  const results = root.querySelector<HTMLElement>("[data-town-results]")!;
+  const nameInput = root.querySelector<HTMLInputElement>("[data-town-name]")!;
+  const editBtn = root.querySelector<HTMLButtonElement>("[data-town-edit]")!;
+  const editor = root.querySelector<HTMLElement>("[data-town-editor]")!;
+
+  const me = loadMe();
+  const paintEditBtn = () => {
+    editBtn.style.background = `${me.look.color} url(${previewUrl(me.look, "head", 1)}) center 30% / 130% no-repeat`;
+  };
+  nameInput.value = me.name;
+  paintEditBtn();
+
+  // 여러 사람이 겹치지 않게 광장 안에서 조금씩 다른 곳에서 시작한다
+  const player: Actor = {
+    x: world.spawn.x + (Math.random() - 0.5) * T * 4,
+    y: world.spawn.y + (Math.random() - 0.5) * 8,
+    dir: 0,
+    moving: false,
+  };
+  let moveTarget: { x: number; y: number } | null = null;
+  let sidestep = 0;
+  let pendingOpen: Interactable | null = null;
+  let focus: Focus | null = null;
+  let liked = likedSet();
+  let phase = dayPhase();
+  const keys = new Set<string>();
+  const peers = new Map<string, Peer>();
+  let presence: Presence | null = null;
+  let alive = true;
+  // 건물 안에 들어가 있으면 room 이 채워진다
+  let room: Room | null = null;
+  let roomBg: HTMLCanvasElement | null = null;
+  let lastBuilding: Building | null = null;
+  // 자리에 앉아 있으면 그 자리
+  let sitting: Seat | null = null;
+  let recIdx = 0;
+  let opinionOpen = false;
+  let highlight: string | null = null; // 검색으로 찾아온 논문
+  const area = (): { w: number; h: number; solids: Rect[]; interactables: Interactable[] } => room ?? world;
+  const sceneId = () => (room ? room.scene : "town");
+
+  // 참여자 NPC: 자기 연구실 앞을 돌아다닌다
+  const rnd = seeded(Date.now() & 0xffff);
+  const npcs: Npc[] = world.buildings
+    .filter((b) => b.kind === "lab" && b.author)
+    .map((b) => {
+      const a = b.author!;
+      const home = { x: b.door.x, y: b.door.y + T * 1.4 };
+      return {
+        authorId: a.id,
+        name: a.name,
+        // src/participants/<id>/profile.json 의 avatar, 비어 있으면 id 로 정해지는 기본값
+        look: cleanLook(a.look, lookFromSeed(a.id)),
+        greeting: a.greeting,
+        home,
+        x: home.x,
+        y: home.y,
+        dir: 0,
+        moving: false,
+        target: null,
+        wait: 1 + rnd() * 2,
+        latest: [...b.posts].sort((p, q) => q.date.localeCompare(p.date))[0],
+      };
+    });
+
+  // ---------- 화면 크기 ----------
+  let vw = 0;
+  let vh = 0;
+  const resize = () => {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    vw = canvas.clientWidth;
+    vh = canvas.clientHeight;
+    canvas.width = Math.round(vw * dpr);
+    canvas.height = Math.round(vh * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    mini.width = Math.round(mini.clientWidth * dpr);
+    mini.height = Math.round(mini.clientHeight * dpr);
+    mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  const ro = new ResizeObserver(resize);
+  ro.observe(canvas);
+  resize();
+
+  // 건물 안은 방 전체가 보이도록 지은 뒤 조금 확대해서 가구가 작아 보이지 않게 한다
+  let roomZoom = 1;
+  const camera = () => {
+    const { w, h } = area();
+    const z = room ? roomZoom : 1;
+    const sw = vw / z;
+    const sh = vh / z;
+    const cx = w < sw ? (w - sw) / 2 : Math.max(0, Math.min(w - sw, player.x - sw / 2));
+    const cy = h < sh ? (h - sh) / 2 : Math.max(0, Math.min(h - sh, player.y - sh / 2));
+    return { cx, cy, z };
+  };
+
+  // ---------- 충돌 ----------
+  const blocked = (x: number, y: number) => {
+    const r: Rect = { x: x - RADIUS, y: y - RADIUS / 2, w: RADIUS * 2, h: RADIUS };
+    return area().solids.some((s) => r.x < s.x + s.w && r.x + r.w > s.x && r.y < s.y + s.h && r.y + r.h > s.y);
+  };
+  const moveActor = (a: Actor, dx: number, dy: number) => {
+    let moved = false;
+    if (dx && !blocked(a.x + dx, a.y)) {
+      a.x += dx;
+      moved = true;
+    }
+    if (dy && !blocked(a.x, a.y + dy)) {
+      a.y += dy;
+      moved = true;
+    }
+    if (dx) a.dir = Math.sign(dx);
+    return moved;
+  };
+
+  // ---------- 상호작용 ----------
+  const isNpc = (f: unknown): f is Npc => !!f && (f as Npc).authorId !== undefined;
+  const seatIt = (s: Seat) => area().interactables.find((i) => i.kind === "seat" && i.seat === s) ?? null;
+  const nearest = (): Focus | null => {
+    if (sitting) return seatIt(sitting);
+    let best: Focus | null = null;
+    let bd = REACH;
+    for (const it of area().interactables) {
+      const d = distToRect(player.x, player.y - 8, it.rect);
+      if (d < bd) {
+        bd = d;
+        best = it;
+      }
+    }
+    for (const n of room ? [] : npcs) {
+      const d = Math.hypot(n.x - player.x, n.y - player.y) - 14;
+      if (d < bd) {
+        bd = d;
+        best = n;
+      }
+    }
+    return best;
+  };
+
+  // 추천: 아직 안 읽은 글 → 좋아요 많은 글 → 최신 글
+  const recommend = (scope: string | null) => {
+    const read = readSet();
+    const likedNow = likedSet();
+    const seen = (p: TownPost) => read.has(p.id) || likedNow.has(`/blog/${p.id}`);
+    const likes = (p: TownPost) => data.likes[`/blog/${p.id}`] ?? 0;
+    return data.posts
+      .filter((p) => !scope || p.author === scope)
+      .sort((a, b) => Number(seen(a)) - Number(seen(b)) || likes(b) - likes(a) || b.date.localeCompare(a.date))
+      .map((p) => ({ post: p, seen: seen(p), likes: likes(p) }));
+  };
+  const currentRec = () => {
+    if (!sitting) return null;
+    const list = recommend(sitting.scope);
+    return list.length ? list[recIdx % list.length] : null;
+  };
+
+  // 사람·연구실에 다가갔을 때 함께 쓰는 프로필 카드
+  const profileCard = (a: TownAuthor, kicker: string, quote?: string) => `<div class="town-house">
+      <a class="town-house-photo" href="${a.url}" aria-label="${esc(a.name)} 프로필">${
+        a.image ? `<img src="${esc(a.image)}" alt="" />` : `<span>${esc(a.name.slice(0, 1))}</span>`
+      }</a>
+      <div class="town-house-body">
+        ${kicker ? `<p class="town-panel-kicker">${esc(kicker)}</p>` : ""}
+        <p class="town-panel-title"><a href="${a.url}">${esc(a.name)}</a></p>
+        ${quote ? `<p class="town-panel-text">“${esc(quote)}”</p>` : a.description ? `<p class="town-panel-text">${esc(a.description)}</p>` : ""}
+        ${a.nowReading ? `<p class="town-house-reading">📖 요즘 읽는 중 · ${esc(a.nowReading)}</p>` : ""}
+      </div>
+    </div>`;
+  const readBtn = (p: TownPost, label = "읽으러 가기") =>
+    `<a class="btn btn-primary btn-sm" href="${p.url}" data-read="${esc(p.id)}">${label} <span class="opacity-60">(Enter)</span></a>`;
+  const enterBtn = (label: string) =>
+    `<div class="town-panel-actions"><button type="button" class="btn btn-primary btn-sm" data-town-enter>${label} <span class="opacity-60">(Enter)</span></button></div>`;
+
+  const renderPanel = () => {
+    const f = focus;
+    panel.classList.toggle("town-panel-wide", !!f && !isNpc(f) && f.kind === "opinion" && opinionOpen);
+    if (!f) {
+      panel.hidden = true;
+      return;
+    }
+    panel.hidden = false;
+    let html = "";
+    if (isNpc(f)) {
+      const a = data.authors.find((x) => x.id === f.authorId)!;
+      html = profileCard(a, "", f.greeting);
+      if (f.latest) html += `<div class="town-panel-actions">${readBtn(f.latest, "최근 글 읽기")}</div>`;
+    } else if (f.kind === "building") {
+      const b = f.building;
+      if (b.kind === "library") {
+        const cats = new Set(data.posts.map((p) => p.category)).size;
+        html = `<p class="town-panel-kicker">📚 도서관 · 카테고리 ${cats}개 · 논문 ${data.posts.length}편</p>
+          <p class="town-panel-title">도서관</p>
+          <p class="town-panel-text">카테고리별 책장에서 논문을 고르거나, 열람석에 앉아 읽을 논문을 추천받아 보세요.</p>${enterBtn("들어가기")}`;
+      } else if (b.kind === "exp") {
+        html = `<p class="town-panel-kicker">🧪 실험실</p>
+          <p class="town-panel-title">실험실</p>
+          <p class="town-panel-text">읽은 논문에 대한 생각, 해 보고 싶은 실험, 마을에 바라는 점을 의견 게시판에 남겨 주세요.</p>${enterBtn("들어가기")}`;
+      } else {
+        html = profileCard(b.author!, `${b.label} · 논문 ${b.posts.length}편`) + enterBtn("연구실 들어가기");
+      }
+    } else if (f.kind === "shelf") {
+      const p = f.post;
+      html = `<p class="town-panel-kicker">${esc(p.category)} · ${esc(p.authorName)} · ${day(p.date)}</p>
+        <p class="town-panel-title">${esc(p.title)}</p>
+        ${p.summary ? `<p class="town-panel-text">${esc(p.summary)}</p>` : ""}
+        <div class="town-panel-actions">${readBtn(p)}</div>`;
+    } else if (f.kind === "catshelf") {
+      const read = readSet();
+      html = `<p class="town-panel-kicker">📚 책장 · 논문 ${f.posts.length}편</p>
+        <p class="town-panel-title">${esc(f.category)}</p>
+        <ul class="town-pick">${f.posts
+          .map(
+            (p) => `<li${p.id === highlight ? ' class="is-hit"' : ""}><a href="${p.url}" data-read="${esc(p.id)}">
+              <span>${read.has(p.id) ? "" : '<i class="town-new">NEW</i>'}${esc(p.title)}</span>
+              <small>${esc(p.authorName)} · ${day(p.date)}</small></a></li>`,
+          )
+          .join("")}</ul>
+        <div class="town-panel-actions"><a class="btn btn-outline-primary btn-sm" href="${f.url}">카테고리 페이지 <span class="opacity-60">(Enter)</span></a></div>`;
+    } else if (f.kind === "seat") {
+      const rec = sitting === f.seat ? currentRec() : null;
+      const where = f.seat.scope ? `${data.authors.find((a) => a.id === f.seat.scope)?.name ?? ""}의 글 중에서` : "모든 글 중에서";
+      if (sitting === f.seat) {
+        html = rec
+          ? `<p class="town-panel-kicker">💺 오늘 읽어 볼 논문 · ${where}</p>
+            <p class="town-panel-title">${esc(rec.post.title)}</p>
+            <p class="town-panel-text">${esc(rec.post.category)} · ${esc(rec.post.authorName)} · ${day(rec.post.date)}</p>
+            ${rec.post.summary ? `<p class="town-panel-text">${esc(rec.post.summary)}</p>` : ""}
+            <p class="town-house-reading">${rec.seen ? "다시 읽어 보기 좋은 글" : "아직 안 읽은 글"}${rec.likes ? ` · ❤️ ${rec.likes}` : ""}</p>
+            <div class="town-panel-actions">${readBtn(rec.post)}
+              <button type="button" class="btn btn-outline-primary btn-sm" data-town-next>다른 추천 <span class="opacity-60">(R)</span></button>
+              <button type="button" class="btn btn-outline-primary btn-sm" data-town-stand>일어나기 <span class="opacity-60">(Esc)</span></button></div>`
+          : `<p class="town-panel-kicker">💺 자리</p><p class="town-panel-text">아직 추천할 글이 없어요.</p>
+            <div class="town-panel-actions"><button type="button" class="btn btn-outline-primary btn-sm" data-town-stand>일어나기</button></div>`;
+      } else {
+        html = `<p class="town-panel-kicker">💺 빈 자리</p>
+          <p class="town-panel-text">앉으면 ${where} 읽을 논문을 추천해 드려요.</p>
+          <div class="town-panel-actions"><button type="button" class="btn btn-primary btn-sm" data-town-sit>앉기 <span class="opacity-60">(Enter)</span></button></div>`;
+      }
+    } else if (f.kind === "opinion") {
+      html = opinionOpen
+        ? `<p class="town-panel-kicker">🧪 실험실 의견 게시판</p><div data-town-giscus class="town-giscus"></div>`
+        : `<p class="town-panel-kicker">🧪 실험실</p>
+          <p class="town-panel-title">💬 의견 게시판</p>
+          <p class="town-panel-text">논문에 대한 생각, 다음에 읽고 싶은 논문, 마을에 바라는 점을 자유롭게 남겨 주세요.</p>
+          <div class="town-panel-actions"><button type="button" class="btn btn-primary btn-sm" data-town-opinion>의견 보기·남기기 <span class="opacity-60">(Enter)</span></button></div>`;
+    } else if (f.kind === "memo") {
+      const memos = loadMemos(f.lab);
+      html = `<p class="town-panel-kicker">🖊️ 화이트보드</p>
+        <form data-town-memo class="town-memo-form">
+          <input class="town-memo-input" name="memo" maxlength="60" autocomplete="off" placeholder="화이트보드에 메모 붙이기" aria-label="메모" />
+          <button type="submit" class="btn btn-primary btn-sm">붙이기</button>
+        </form>
+        ${
+          memos.length
+            ? `<ul class="town-memos">${memos
+                .map(
+                  (m, i) => `<li><span>${esc(m.text)}</span><small>${esc(m.name)} · ${day(new Date(m.at).toISOString())}</small>
+                  <button type="button" data-memo-del="${i}" aria-label="메모 지우기">×</button></li>`,
+                )
+                .reverse()
+                .join("")}</ul>`
+            : ""
+        }
+        <p class="town-memo-note">메모는 이 브라우저에만 저장돼요 · 최대 60자</p>`;
+    } else if (f.kind === "kiosk") {
+      html = `<p class="town-panel-kicker">🔎 논문 검색대</p>
+        <p class="town-panel-text">제목·카테고리·글쓴이로 찾으면 그 논문이 꽂힌 책장으로 데려다 줘요.</p>
+        <div class="town-panel-actions"><button type="button" class="btn btn-primary btn-sm" data-town-find>검색하기 <span class="opacity-60">(Enter)</span></button></div>`;
+    } else if (f.kind === "exit") {
+      html = `<p class="town-panel-kicker">${room ? esc(room.title) : ""}</p>
+        <p class="town-panel-title">밖으로 나갈까요?</p>
+        <div class="town-panel-actions"><button type="button" class="btn btn-primary btn-sm" data-town-exit>나가기 <span class="opacity-60">(Enter)</span></button></div>`;
+    } else if (f.kind === "board") {
+      const w = data.thisWeek;
+      html = `<p class="town-panel-kicker">📌 광장 게시판</p>`;
+      html += w?.paper
+        ? `<p class="town-panel-title">이번 주에 읽을 논문</p>
+           <p class="town-panel-text"><b>${esc(w.paper)}</b>${w.presenter || w.date ? `<br/>${[w.presenter && `발표 ${esc(w.presenter)}`, w.date].filter(Boolean).join(" · ")}` : ""}</p>
+           ${w.link ? `<div class="town-panel-actions"><a class="btn btn-primary btn-sm" href="${w.link}" target="_blank" rel="noopener noreferrer">논문 보기 <span class="opacity-60">(Enter)</span></a></div>` : ""}`
+        : `<p class="town-panel-text">이번 주 논문이 아직 정해지지 않았어요.</p>`;
+    }
+    panel.innerHTML = html;
+    // 버튼이 하나뿐인 카드는 버튼을 글 오른쪽에 둬서 카드 높이를 줄인다
+    panel.classList.remove("town-panel-inline");
+    const acts = panel.querySelector<HTMLElement>(":scope > .town-panel-actions");
+    if (acts && acts.children.length === 1 && !panel.querySelector(".town-pick, .town-house")) {
+      const main = document.createElement("div");
+      main.className = "town-panel-main";
+      while (panel.firstChild && panel.firstChild !== acts) main.appendChild(panel.firstChild);
+      panel.prepend(main);
+      panel.classList.add("town-panel-inline");
+    }
+    if (!isNpc(f) && f.kind === "opinion" && opinionOpen) mountGiscus(panel.querySelector("[data-town-giscus]")!);
+  };
+
+  // 실험실 의견 게시판: giscus (features.json 의 comments 설정을 그대로 쓴다)
+  const mountGiscus = (host: HTMLElement) => {
+    const c = data.comments;
+    if (!c?.repo || !c.repoId || !c.categoryId) {
+      host.innerHTML = `<p class="town-panel-text">아직 의견 게시판이 연결되지 않았어요. <code>src/config/features.json</code>의 <code>comments</code>(giscus) 설정을 채우면 여기에 의견을 남길 수 있어요.</p>`;
+      return;
+    }
+    const s = document.createElement("script");
+    s.src = "https://giscus.app/client.js";
+    s.async = true;
+    s.crossOrigin = "anonymous";
+    const attrs: Record<string, string> = {
+      "data-repo": c.repo,
+      "data-repo-id": c.repoId,
+      "data-category": c.category,
+      "data-category-id": c.categoryId,
+      "data-mapping": "specific",
+      "data-term": "Town 실험실 의견 게시판",
+      "data-strict": "1",
+      "data-reactions-enabled": "1",
+      "data-emit-metadata": "0",
+      "data-input-position": "top",
+      "data-theme": document.documentElement.classList.contains("dark") ? "dark" : "light",
+      "data-lang": c.lang || "ko",
+      "data-loading": "lazy",
+    };
+    for (const [k, v] of Object.entries(attrs)) s.setAttribute(k, v);
+    host.appendChild(s);
+  };
+
+  const go = (p: TownPost) => {
+    markRead(p.id);
+    location.href = p.url;
+  };
+  const activate = (f: Focus | null) => {
+    if (!f) return;
+    if (isNpc(f)) {
+      if (f.latest) go(f.latest);
+    } else if (f.kind === "shelf") go(f.post);
+    else if (f.kind === "building") enter(f.building);
+    else if (f.kind === "catshelf") location.href = f.url;
+    else if (f.kind === "seat") {
+      if (sitting !== f.seat) sit(f.seat);
+      else {
+        const rec = currentRec();
+        if (rec) go(rec.post);
+      }
+    } else if (f.kind === "opinion") {
+      if (!opinionOpen) {
+        opinionOpen = true;
+        renderPanel();
+      }
+    } else if (f.kind === "memo") panel.querySelector<HTMLInputElement>("[data-town-memo] input")?.focus();
+    else if (f.kind === "kiosk") search.focus();
+    else if (f.kind === "exit") leaveRoom();
+    else if (f.kind === "board" && data.thisWeek?.link) window.open(data.thisWeek.link, "_blank", "noopener");
+  };
+
+  // ---------- 앉기 ----------
+  const sit = (s: Seat) => {
+    sitting = s;
+    player.x = s.x;
+    player.y = s.y;
+    player.moving = false;
+    moveTarget = null;
+    pendingOpen = null;
+    recIdx = 0;
+    focus = seatIt(s);
+    renderPanel();
+    broadcast(true);
+  };
+  const stand = () => {
+    if (!sitting) return;
+    if (sitting.up) {
+      player.x = sitting.up.x;
+      player.y = sitting.up.y;
+    }
+    sitting = null;
+    focus = null;
+    renderPanel();
+    broadcast(true);
+  };
+  const nextRec = () => {
+    if (!sitting) return;
+    recIdx++;
+    renderPanel();
+  };
+
+  // ---------- 건물 드나들기 ----------
+  const enter = (b: Building, at?: { x: number; y: number }) => {
+    lastBuilding = b;
+    sitting = null;
+    roomZoom = vw >= 640 ? 1.12 : 1; // 아주 조금만 확대
+    const rw = vw / roomZoom;
+    const rh = vh / roomZoom;
+    room =
+      b.kind === "library"
+        ? buildLibrary(b, data.posts, rw, rh, catUrl)
+        : b.kind === "exp"
+          ? buildExp(b, rw, rh)
+          : buildLab(b, rw, rh);
+    roomBg = renderRoom(room, phase.night);
+    player.x = at?.x ?? room.spawn.x;
+    player.y = at?.y ?? room.spawn.y;
+    moveTarget = null;
+    pendingOpen = null;
+    focus = null;
+    opinionOpen = false;
+    renderPanel();
+    mini.style.visibility = "hidden";
+    broadcast(true);
+  };
+  const leaveRoom = () => {
+    if (!room) return;
+    room = null;
+    roomBg = null;
+    sitting = null;
+    highlight = null;
+    if (lastBuilding) {
+      player.x = lastBuilding.door.x;
+      player.y = lastBuilding.door.y + T * 1.1;
+    }
+    moveTarget = null;
+    focus = null;
+    renderPanel();
+    mini.style.visibility = "";
+    broadcast(true);
+  };
+  const onPanelClick = (ev: Event) => {
+    const el = ev.target as HTMLElement;
+    const read = el.closest<HTMLElement>("[data-read]");
+    if (read) return markRead(read.dataset.read!);
+    if (el.closest("[data-town-enter]") && focus && !isNpc(focus) && focus.kind === "building") enter(focus.building);
+    else if (el.closest("[data-town-exit]")) leaveRoom();
+    else if (el.closest("[data-town-sit]") && focus && !isNpc(focus) && focus.kind === "seat") sit(focus.seat);
+    else if (el.closest("[data-town-stand]")) stand();
+    else if (el.closest("[data-town-next]")) nextRec();
+    else if (el.closest("[data-town-opinion]")) activate(focus);
+    else if (el.closest("[data-town-find]")) search.focus();
+    else if (el.closest("[data-memo-del]") && focus && !isNpc(focus) && focus.kind === "memo") {
+      const memos = loadMemos(focus.lab);
+      memos.splice(Number(el.closest<HTMLElement>("[data-memo-del]")!.dataset.memoDel), 1);
+      saveMemos(focus.lab, memos);
+      renderPanel();
+    }
+  };
+  panel.addEventListener("click", onPanelClick);
+  const onPanelSubmit = (ev: Event) => {
+    const form = (ev.target as HTMLElement).closest<HTMLFormElement>("[data-town-memo]");
+    if (!form || !focus || isNpc(focus) || focus.kind !== "memo") return;
+    ev.preventDefault();
+    const input = form.querySelector("input")!;
+    const text = input.value.trim().slice(0, 60);
+    if (!text) return;
+    saveMemos(focus.lab, [...loadMemos(focus.lab), { text, name: me.name, at: Date.now() }]);
+    renderPanel();
+    panel.querySelector<HTMLInputElement>("[data-town-memo] input")?.focus();
+  };
+  panel.addEventListener("submit", onPanelSubmit);
+
+  // ---------- 입력 ----------
+  const typing = (e: Event) => {
+    const t = e.target as HTMLElement | null;
+    return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (typing(e)) return;
+    const k = e.key.toLowerCase();
+    if (k === "escape" && !editor.hasAttribute("hidden")) return setEditor(false);
+    if (k === "escape" && sitting) return stand();
+    if (k === "escape" && room) return leaveRoom();
+    if (["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d"].includes(k)) {
+      keys.add(k);
+      moveTarget = null;
+      pendingOpen = null;
+      e.preventDefault();
+    } else if (k === "enter" || k === "e" || k === " ") {
+      e.preventDefault();
+      activate(focus);
+    } else if (k === "r" && sitting) {
+      nextRec();
+    } else if (["1", "2", "3", "4"].includes(k)) {
+      emote(EMOTES[Number(k) - 1]);
+    }
+  };
+  const onKeyUp = (e: KeyboardEvent) => keys.delete(e.key.toLowerCase());
+  const onBlur = () => keys.clear();
+
+  const toWorld = (ev: PointerEvent) => {
+    const rect = canvas.getBoundingClientRect();
+    const { cx, cy, z } = camera();
+    return { x: (ev.clientX - rect.left) / z + cx, y: (ev.clientY - rect.top) / z + cy };
+  };
+  // 눌렀을 때 맞는 영역: 바닥 자리보다 위로 솟은 그림까지 포함
+  const hitRect = (it: Interactable): Rect => {
+    const r = it.rect;
+    const up = (n: number) => ({ x: r.x, y: r.y - n, w: r.w, h: r.h + n });
+    switch (it.kind) {
+      case "shelf": {
+        const wp = room?.papers.find((w) => w.post.id === it.post.id);
+        return wp ? { x: wp.rect.x, y: wp.rect.y, w: wp.rect.w, h: r.y + r.h - wp.rect.y } : r;
+      }
+      case "catshelf":
+        return up(T * 3.8);
+      case "opinion":
+        return up(T * 3);
+      case "memo":
+        return up(48);
+      case "kiosk":
+        return up(64);
+      case "board":
+        return up(66);
+      case "building":
+        return up(16);
+      default:
+        return r;
+    }
+  };
+  const onPointerDown = (ev: PointerEvent) => {
+    canvas.focus();
+    const p = toWorld(ev);
+    const npc = room ? undefined : npcs.find((n) => Math.hypot(n.x - p.x, n.y - 18 - p.y) < 22);
+    const hit: Focus | undefined = npc ?? area().interactables.find((it) => inRect(p.x, p.y, hitRect(it)));
+    if (hit && focus === hit) return activate(hit);
+    if (sitting) stand();
+    if (!hit) {
+      pendingOpen = null;
+      moveTarget = p;
+      return;
+    }
+    if (!isNpc(hit) && hit.kind === "seat") {
+      // 가까운 자리는 바로 앉고, 먼 자리는 걸어간 뒤 앉는다
+      if (Math.hypot(hit.seat.x - player.x, hit.seat.y - player.y) < 90) return sit(hit.seat);
+      pendingOpen = hit;
+      moveTarget = { x: hit.seat.x, y: hit.seat.y };
+      return;
+    }
+    const r = isNpc(hit) ? { x: hit.x - 10, y: hit.y - 10, w: 20, h: 20 } : hit.rect;
+    pendingOpen = isNpc(hit) ? null : hit;
+    moveTarget = { x: r.x + r.w / 2, y: !isNpc(hit) && hit.kind === "exit" ? r.y + r.h / 2 : r.y + r.h + 16 };
+  };
+
+  // 미니맵 클릭 → 그곳으로 걸어간다
+  const onMiniDown = (ev: PointerEvent) => {
+    if (room) return;
+    const rect = mini.getBoundingClientRect();
+    const s = Math.min(rect.width / world.w, rect.height / world.h);
+    const offX = (rect.width - world.w * s) / 2;
+    const offY = (rect.height - world.h * s) / 2;
+    if (sitting) stand();
+    moveTarget = { x: (ev.clientX - rect.left - offX) / s, y: (ev.clientY - rect.top - offY) / s };
+    pendingOpen = null;
+  };
+
+  // ---------- 이모티콘 ----------
+  const emote = (e: string) => {
+    player.emote = e;
+    player.emoteAt = performance.now();
+    broadcast(true);
+  };
+  const emoteBtns = [...root.querySelectorAll<HTMLButtonElement>("[data-emote]")];
+  const onEmoteClick = (ev: Event) => emote((ev.currentTarget as HTMLElement).dataset.emote!);
+  emoteBtns.forEach((b) => b.addEventListener("click", onEmoteClick));
+
+  // ---------- 이름·캐릭터 색 ----------
+  const saveMe = () => localStorage.setItem(ME_KEY, JSON.stringify({ name: me.name, look: me.look }));
+  const onName = () => {
+    me.name = nameInput.value.trim().slice(0, 12) || me.name;
+    saveMe();
+    broadcast(true);
+  };
+  nameInput.addEventListener("change", onName);
+
+  // 꾸미기 창: 항목마다 그 모습을 미리 그려서 고르게 한다
+  type Part = "hair" | "hairColor" | "glasses" | "hat" | "outfit" | "face" | "color";
+  const SECTIONS: { key: Part; title: string; options: readonly string[]; crop: "head" | "body" | null }[] = [
+    { key: "hair", title: "헤어", options: HAIRS, crop: "head" },
+    { key: "face", title: "표정", options: FACES, crop: "head" },
+    { key: "hat", title: "모자", options: HATS, crop: "head" },
+    { key: "outfit", title: "의상", options: OUTFITS, crop: "body" },
+    { key: "color", title: "색", options: COLORS, crop: null },
+  ];
+  const optLabel = (key: Part, v: string) =>
+    key === "hair" || key === "glasses" || key === "hat" || key === "outfit" || key === "face"
+      ? (LABELS[key] as Record<string, string>)[v]
+      : v;
+  const renderEditor = () => {
+    editor.querySelector("[data-town-options]")!.innerHTML =
+      `<img class="town-editor-preview" src="${previewUrl(me.look, "full", 4)}" alt="내 캐릭터 미리보기" />
+      <div class="town-editor-parts">${SECTIONS.map(
+        (sec) => `<div class="town-editor-row"><span>${sec.title}</span><div>${sec.options
+          .map((v) => {
+            const on = me.look[sec.key] === v;
+            const attrs = `type="button" data-part="${sec.key}" data-value="${v}" aria-pressed="${on}" title="${esc(optLabel(sec.key, v))}" aria-label="${esc(optLabel(sec.key, v))}"`;
+            return sec.crop
+              ? `<button ${attrs} class="town-part"><img src="${previewUrl({ ...me.look, [sec.key]: v }, sec.crop)}" alt="" /></button>`
+              : `<button ${attrs} class="town-swatch" style="background:${v}"></button>`;
+          })
+          .join("")}</div></div>`,
+      ).join("")}</div>`;
+  };
+  const setEditor = (open: boolean) => {
+    editor.hidden = !open;
+    editBtn.setAttribute("aria-expanded", String(open));
+    if (open) renderEditor();
+  };
+  const onEditClick = () => setEditor(editor.hasAttribute("hidden"));
+  const onEditorClick = (ev: Event) => {
+    const el = (ev.target as HTMLElement).closest<HTMLElement>("[data-part]");
+    if (!el) return;
+    me.look = cleanLook({ ...me.look, [el.dataset.part!]: el.dataset.value }, me.look);
+    saveMe();
+    broadcast(true);
+    paintEditBtn();
+    renderEditor();
+  };
+  const onDocDown = (ev: PointerEvent) => {
+    if (editor.hasAttribute("hidden")) return;
+    const t = ev.target as Node;
+    if (!editor.contains(t) && !editBtn.contains(t)) setEditor(false);
+  };
+  editBtn.addEventListener("click", onEditClick);
+  editor.addEventListener("click", onEditorClick);
+  document.addEventListener("pointerdown", onDocDown);
+
+  // ---------- 검색: 도서관 그 책장 앞으로 순간이동 ----------
+  const onSearch = () => {
+    const q = search.value.trim().toLowerCase();
+    if (!q) {
+      results.hidden = true;
+      results.innerHTML = "";
+      return;
+    }
+    const hits = data.posts
+      .filter((p) => `${p.title} ${p.category} ${p.authorName}`.toLowerCase().includes(q))
+      .slice(0, 6);
+    results.hidden = false;
+    results.innerHTML = hits.length
+      ? hits
+          .map(
+            (p) =>
+              `<li><button type="button" data-teleport="${esc(p.id)}"><span>${esc(p.title)}</span><small>${esc(p.category)}</small></button></li>`,
+          )
+          .join("")
+      : `<li class="town-results-empty">찾는 논문이 없어요</li>`;
+  };
+  const onResultClick = (ev: Event) => {
+    const btn = (ev.target as HTMLElement).closest<HTMLElement>("[data-teleport]");
+    if (!btn) return;
+    const post = data.posts.find((p) => p.id === btn.dataset.teleport);
+    if (!post) return;
+    if (room?.scene !== "library") enter(library);
+    const shelf = room!.shelves.find((s) => s.category === post.category);
+    if (shelf) {
+      player.x = shelf.rect.x + shelf.rect.w / 2;
+      player.y = shelf.rect.y + shelf.rect.h + 12;
+    }
+    sitting = null;
+    highlight = post.id;
+    focus = null;
+    moveTarget = null;
+    search.value = "";
+    onSearch();
+    canvas.focus();
+    broadcast(true);
+  };
+  search.addEventListener("input", onSearch);
+  results.addEventListener("click", onResultClick);
+
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
+  window.addEventListener("blur", onBlur);
+  canvas.addEventListener("pointerdown", onPointerDown);
+  mini.addEventListener("pointerdown", onMiniDown);
+
+  // ---------- 멀티플레이 ----------
+  let lastSent = 0;
+  let lastSentPos = "";
+  const myState = (): PeerState => ({
+    id: me.id,
+    name: me.name,
+    look: me.look,
+    scene: sceneId(),
+    sit: !!sitting,
+    x: Math.round(player.x),
+    y: Math.round(player.y),
+    dir: player.dir,
+    moving: player.moving,
+    emote: player.emote,
+    emoteAt: player.emoteAt ? Date.now() - (performance.now() - player.emoteAt) : undefined,
+  });
+  const broadcast = (force = false) => {
+    if (!presence) return;
+    const now = performance.now();
+    const s = myState();
+    const pos = `${s.x},${s.y},${s.moving},${s.scene},${s.sit}`;
+    if (force || (pos !== lastSentPos && now - lastSent > 90) || now - lastSent > 2000) {
+      presence.send(s);
+      lastSent = now;
+      lastSentPos = pos;
+    }
+  };
+  connectPresence(data.realtime, (s) => {
+    if (!alive || s.id === me.id) return;
+    if (s.leave) {
+      peers.delete(s.id);
+      return;
+    }
+    const prev = peers.get(s.id);
+    s.name = String(s.name ?? "손님").slice(0, 12);
+    s.look = cleanLook(s.look, prev?.look ?? lookFromSeed(String(s.id)));
+    peers.set(s.id, { ...s, rx: prev?.rx ?? s.x, ry: prev?.ry ?? s.y, seen: performance.now() });
+  }).then((p) => {
+    if (!alive) return p.close();
+    presence = p;
+    broadcast(true);
+  });
+  const heartbeat = window.setInterval(() => broadcast(), 1000);
+  const leave = () => presence?.send({ ...myState(), leave: true });
+  window.addEventListener("pagehide", leave);
+
+  // ---------- 루프 ----------
+  let last = performance.now();
+  let raf = 0;
+  let phaseCheck = 0;
+  let likedCheck = 0;
+
+  const step = (now: number) => {
+    if (!alive) return;
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    const t = now / 1000;
+
+    // 플레이어 이동
+    let dx = 0;
+    let dy = 0;
+    if (keys.has("arrowleft") || keys.has("a")) dx -= 1;
+    if (keys.has("arrowright") || keys.has("d")) dx += 1;
+    if (keys.has("arrowup") || keys.has("w")) dy -= 1;
+    if (keys.has("arrowdown") || keys.has("s")) dy += 1;
+    if ((dx || dy) && sitting) stand();
+    if (!dx && !dy && moveTarget) {
+      const tx = moveTarget.x - player.x;
+      const ty = moveTarget.y - player.y;
+      const d = Math.hypot(tx, ty);
+      if (d < 4) moveTarget = null;
+      else {
+        dx = tx / d;
+        dy = ty / d;
+      }
+    }
+    const len = Math.hypot(dx, dy);
+    player.moving = false;
+    if (len && !sitting) {
+      let moved = moveActor(player, (dx / len) * SPEED * dt, (dy / len) * SPEED * dt);
+      if (!moved && moveTarget) {
+        // 막히면 옆으로 비켜 돌아가 본다
+        const side = sidestep || (moveTarget.x >= player.x ? 1 : -1);
+        moved = moveActor(player, side * SPEED * dt, 0) || moveActor(player, -side * SPEED * dt, 0);
+        sidestep = moved ? side : 0;
+        if (!moved) moveTarget = null;
+      } else sidestep = 0;
+      player.moving = moved;
+    }
+
+    // NPC
+    for (const n of npcs) {
+      if (n.target) {
+        const tx = n.target.x - n.x;
+        const ty = n.target.y - n.y;
+        const d = Math.hypot(tx, ty);
+        n.moving = d > 3;
+        if (!n.moving || !moveActor(n, (tx / d) * 55 * dt, (ty / d) * 55 * dt)) {
+          n.target = null;
+          n.moving = false;
+          n.wait = 1.5 + rnd() * 3;
+        }
+      } else if ((n.wait -= dt) <= 0) {
+        n.target = { x: n.home.x + (rnd() - 0.5) * T * 5, y: n.home.y + (rnd() - 0.3) * T * 1.4 };
+      }
+      if (!room && Math.hypot(n.x - player.x, n.y - player.y) < 60) {
+        n.target = null;
+        n.moving = false;
+        n.dir = Math.sign(player.x - n.x) || n.dir;
+      }
+    }
+
+    // 다른 사람 위치 보간
+    for (const [id, p] of peers) {
+      p.rx += (p.x - p.rx) * Math.min(1, dt * 10);
+      p.ry += (p.y - p.ry) * Math.min(1, dt * 10);
+      if (now - p.seen > 8000) peers.delete(id);
+    }
+
+    // 상호작용 대상
+    const f = nearest();
+    if (f !== focus) {
+      focus = f;
+      if (!f || isNpc(f) || f.kind !== "opinion") opinionOpen = false;
+      renderPanel();
+    }
+    if (pendingOpen && focus === pendingOpen && !moveTarget) {
+      const p = pendingOpen;
+      pendingOpen = null;
+      if (p.kind === "seat") sit(p.seat);
+    }
+
+    if (now - phaseCheck > 30000) {
+      const night = phase.night;
+      phase = dayPhase();
+      if (room && night !== phase.night) roomBg = renderRoom(room, phase.night);
+      phaseCheck = now;
+    }
+    if (now - likedCheck > 3000) {
+      liked = likedSet();
+      likedCheck = now;
+    }
+
+    broadcast();
+    draw(t, now);
+    raf = requestAnimationFrame(step);
+  };
+
+  let memoCache: { lab: string; at: number; memos: string[] } | null = null;
+  const loadMemosCached = (lab: string) => {
+    const now = performance.now();
+    if (!memoCache || memoCache.lab !== lab || now - memoCache.at > 500)
+      memoCache = { lab, at: now, memos: loadMemos(lab).map((m) => m.text) };
+    return memoCache.memos;
+  };
+  const focused = (pred: (f: Interactable) => boolean) => !!focus && !isNpc(focus) && pred(focus);
+  const samePeers = () => [...peers.values()].filter((p) => (p.scene ?? "town") === sceneId());
+
+  const draw = (t: number, now: number) => {
+    const { cx, cy, z } = camera();
+    ctx.clearRect(0, 0, vw, vh);
+    ctx.fillStyle = room ? "#3b2d26" : "#8cc46a";
+    ctx.fillRect(0, 0, vw, vh);
+    ctx.save();
+    ctx.scale(z, z);
+    ctx.translate(-Math.round(cx), -Math.round(cy));
+
+    // 깊이 순서(y)대로 그린다
+    type D = { y: number; fn: () => void };
+    const list: D[] = [];
+    const others = samePeers();
+    if (room) {
+      const r = room;
+      const boardMemos = r.kind === "lab" && r.author ? loadMemosCached(r.author.id) : [];
+      ctx.drawImage(roomBg!, 0, 0);
+      for (const wp of r.papers)
+        list.push({
+          y: 0,
+          fn: () =>
+            drawWallPaper(ctx, wp.rect, wp.post.title, liked.has(`/blog/${wp.post.id}`), t, focused((f) => f.kind === "shelf" && f.post.id === wp.post.id)),
+        });
+      // 참여자 lab.ts 의 draw (자유 꾸미기)
+      if (r.config.draw) {
+        ctx.save();
+        try {
+          r.config.draw(ctx, r, t);
+        } catch (e) {
+          console.warn(`[town] ${r.author?.id}/lab.ts draw 오류`, e);
+        }
+        ctx.restore();
+      }
+      for (const f of r.furniture) {
+        if (f.type === "rug" || f.type === "window" || f.type === "flaskshelf") continue;
+        const isFocus = focused((x) => x.rect === f.rect);
+        list.push({ y: f.rect.y + f.rect.h, fn: () => drawItem(ctx, f, r, { night: phase.night, t, focused: isFocus, memos: f.type === "whiteboard" ? boardMemos : undefined }) });
+      }
+    } else {
+      ctx.drawImage(bg, 0, 0);
+      drawDuck(ctx, world.pond, t);
+      for (const b of world.buildings) {
+        const isFocus = focused((f) => f.kind === "building" && f.building === b);
+        list.push({
+          y: b.rect.y + b.rect.h,
+          fn: () =>
+            b.kind === "library"
+              ? drawLibrary(ctx, b.rect, phase.night, isFocus)
+              : b.kind === "exp"
+                ? drawExp(ctx, b.rect, t, phase.night, isFocus)
+                : drawLab(ctx, b.rect, b.color, b.author!.name, phase.night, isFocus),
+        });
+      }
+      list.push({ y: world.board.y + world.board.h, fn: () => drawBoard(ctx, world.board, focused((f) => f.kind === "board"), data.thisWeek?.paper) });
+      list.push({ y: world.fountain.y + world.fountain.ry * 0.6, fn: () => drawFountain(ctx, world.fountain, t) });
+      for (const b of world.benches) list.push({ y: b.y + b.h, fn: () => drawBench(ctx, b) });
+      world.lamps.forEach((l, i) => list.push({ y: l.y, fn: () => drawLamp(ctx, l.x, l.y, phase.night, BANNERS[i % BANNERS.length]) }));
+      for (const tr of world.trees) list.push({ y: tr.y, fn: () => drawTree(ctx, tr, t) });
+      for (const b of world.bushes) list.push({ y: b.y, fn: () => drawBush(ctx, b) });
+      for (const fe of world.fences) list.push({ y: fe.y + fe.h, fn: () => drawFence(ctx, fe) });
+      list.push({ y: world.sign.y, fn: () => drawSignpost(ctx, world.sign.x, world.sign.y, "🌲 연구의 숲") });
+      for (const n of npcs) list.push({ y: n.y, fn: () => drawPerson(ctx, n.x, n.y, n.look, n.moving, t, n.dir, { seed: n.authorId }) });
+    }
+    for (const p of others)
+      list.push({ y: p.sit ? p.ry + 3 : p.ry, fn: () => drawPerson(ctx, p.rx, p.ry, p.look, p.moving, t, p.dir, { sit: p.sit, seed: p.id }) });
+    list.push({
+      y: sitting ? (sitting.z ?? sitting.y) : player.y,
+      fn: () => drawPerson(ctx, player.x, player.y, me.look, player.moving, t, player.dir, { sit: !!sitting, seed: me.id }),
+    });
+    list.sort((a, b) => a.y - b.y).forEach((d) => d.fn());
+
+    // 밤/저녁 색
+    if (phase.overlay && !room) {
+      ctx.fillStyle = phase.overlay;
+      ctx.fillRect(cx, cy, vw, vh);
+    }
+    if (phase.night && !room) {
+      ctx.globalCompositeOperation = "lighter";
+      for (const l of world.lamps) {
+        const g = ctx.createRadialGradient(l.x, l.y - 50, 2, l.x, l.y - 50, 90);
+        g.addColorStop(0, "rgba(255,220,140,0.45)");
+        g.addColorStop(1, "rgba(255,220,140,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(l.x - 90, l.y - 140, 180, 180);
+      }
+      ctx.globalCompositeOperation = "source-over";
+    }
+
+    // 이름표·말풍선은 맨 위
+    for (const n of room ? [] : npcs) {
+      drawNameTag(ctx, n.x, n.y, n.name);
+      if (focus === n) drawBubble(ctx, n.x, n.y, "최근 글 읽기");
+    }
+    for (const p of others) {
+      drawNameTag(ctx, p.rx, p.ry, p.name, false, p.sit);
+      if (p.emote && p.emoteAt && Date.now() - p.emoteAt < 2500) drawBubble(ctx, p.rx, p.ry, p.emote, true);
+    }
+    drawNameTag(ctx, player.x, player.y, me.name, true, !!sitting);
+    const hint = (() => {
+      if (!focus || isNpc(focus)) return null;
+      switch (focus.kind) {
+        case "shelf":
+          return focus.post.title.length > 22 ? focus.post.title.slice(0, 21) + "…" : focus.post.title;
+        case "building":
+          return `${focus.building.label} 들어가기`;
+        case "catshelf":
+          return `📚 ${focus.category}`;
+        case "seat":
+          return sitting ? "📖 읽을 논문을 골라 봤어요" : "앉기";
+        case "opinion":
+          return "💬 의견 남기기";
+        case "memo":
+          return "🖊️ 메모 남기기";
+        case "kiosk":
+          return "🔎 논문 검색";
+        case "exit":
+          return "나가기";
+        default:
+          return null;
+      }
+    })();
+    if (player.emote && player.emoteAt && now - player.emoteAt < 2500) drawBubble(ctx, player.x, player.y, player.emote, true);
+    else if (hint) drawBubble(ctx, player.x, player.y + (sitting ? 8 : 0), hint);
+
+    if (moveTarget) {
+      ctx.strokeStyle = "rgba(255,255,255,0.85)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(moveTarget.x, moveTarget.y, 8 + Math.sin(t * 8) * 2, 4, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    if (!room) drawMinimap(cx, cy);
+    const icon = room ? (room.kind === "library" ? "📚" : room.kind === "exp" ? "🧪" : "🔬") : "";
+    statusEl.textContent = `${room ? `${icon} ${room.title} · ` : ""}${phase.label} · 접속 ${peers.size + 1}명${presence?.mode === "local" ? " (이 브라우저)" : presence ? " (온라인)" : ""}`;
+  };
+
+  const drawMinimap = (cx: number, cy: number) => {
+    const mw = mini.clientWidth;
+    const mh = mini.clientHeight;
+    const s = Math.min(mw / world.w, mh / world.h);
+    const ox = (mw - world.w * s) / 2;
+    const oy = (mh - world.h * s) / 2;
+    mctx.clearRect(0, 0, mw, mh);
+    mctx.fillStyle = "#a5d47f";
+    mctx.fillRect(ox, oy, world.w * s, world.h * s);
+    mctx.fillStyle = "#eadcbd";
+    for (const p of world.paths) mctx.fillRect(ox + p.x * s, oy + p.y * s, Math.max(1, p.w * s), Math.max(1, p.h * s));
+    const pz = world.plaza;
+    mctx.beginPath();
+    mctx.ellipse(ox + pz.x * s, oy + pz.y * s, pz.rx * s, pz.ry * s, 0, 0, Math.PI * 2);
+    mctx.fill();
+    const pd = world.pond;
+    mctx.fillStyle = "#79c3e6";
+    mctx.beginPath();
+    mctx.ellipse(ox + pd.x * s, oy + pd.y * s, pd.rx * s, pd.ry * s, 0, 0, Math.PI * 2);
+    mctx.fill();
+    mctx.fillStyle = "#4f9a55";
+    for (const tr of world.trees) mctx.fillRect(ox + tr.x * s - 1, oy + tr.y * s - 2, 2.5, 2.5);
+    for (const b of world.buildings) {
+      mctx.fillStyle = b.color;
+      mctx.fillRect(ox + b.rect.x * s, oy + b.rect.y * s, b.rect.w * s, b.rect.h * s);
+    }
+    mctx.fillStyle = "#9a6a3f";
+    mctx.fillRect(ox + world.board.x * s, oy + world.board.y * s, world.board.w * s, 3);
+    mctx.strokeStyle = "rgba(0,0,0,0.5)";
+    mctx.lineWidth = 1;
+    mctx.strokeRect(ox + cx * s, oy + cy * s, vw * s, vh * s);
+    const dot = (x: number, y: number, c: string, r = 3) => {
+      mctx.fillStyle = c;
+      mctx.beginPath();
+      mctx.arc(ox + x * s, oy + y * s, r, 0, Math.PI * 2);
+      mctx.fill();
+    };
+    for (const n of npcs) dot(n.x, n.y, "#ffffff", 2.5);
+    for (const pr of samePeers()) dot(pr.rx, pr.ry, pr.look.color, 2.5);
+    dot(player.x, player.y, "#3b2d26", 3.5);
+  };
+
+  raf = requestAnimationFrame(step);
+  canvas.focus({ preventScroll: true });
+
+  // ---------- 정리 ----------
+  return () => {
+    alive = false;
+    cancelAnimationFrame(raf);
+    clearInterval(heartbeat);
+    leave();
+    presence?.close();
+    ro.disconnect();
+    window.removeEventListener("keydown", onKeyDown);
+    window.removeEventListener("keyup", onKeyUp);
+    window.removeEventListener("blur", onBlur);
+    window.removeEventListener("pagehide", leave);
+    canvas.removeEventListener("pointerdown", onPointerDown);
+    panel.removeEventListener("click", onPanelClick);
+    panel.removeEventListener("submit", onPanelSubmit);
+    mini.removeEventListener("pointerdown", onMiniDown);
+    emoteBtns.forEach((b) => b.removeEventListener("click", onEmoteClick));
+    nameInput.removeEventListener("change", onName);
+    editBtn.removeEventListener("click", onEditClick);
+    editor.removeEventListener("click", onEditorClick);
+    document.removeEventListener("pointerdown", onDocDown);
+    search.removeEventListener("input", onSearch);
+    results.removeEventListener("click", onResultClick);
+  };
+}
+
+export { FONT };

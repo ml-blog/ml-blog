@@ -1,0 +1,132 @@
+---
+import BlogCard from "@/components/BlogCard.astro";
+import ImageMod from "@/components/ImageMod.astro";
+import PostHeatmap from "@/components/PostHeatmap.astro";
+import Base from "@/layouts/Base.astro";
+import { authorName, getAuthorMap, getAuthors } from "@/lib/authors";
+import { getListPage, getSinglePage } from "@/lib/contentParser.astro";
+import dateFormat from "@/lib/utils/dateFormat";
+import { sortByDate } from "@/lib/utils/sortFunctions";
+import { markdownify } from "@/lib/utils/textConverter";
+import { FaArrowRight, FaBookOpen } from "react-icons/fa6";
+
+const homepage = await getListPage("homepage", "-index");
+const { banner, this_week, latest_posts } = homepage.data;
+const latest = sortByDate(await getSinglePage("blog")).slice(0, latest_posts);
+const authors = await getAuthors();
+const authorMap = await getAuthorMap();
+---
+
+<Base>
+  <!-- 1. 소개 -->
+  <section class="home-hero">
+    <div class="container">
+      <div class="row items-center">
+        <div class="mb-10 lg:col-6 lg:mb-0">
+          <h1 set:html={markdownify(banner.title)} class="home-hero-title mb-5 text-h3 lg:text-h1" />
+          <p set:html={markdownify(banner.content)} class="mb-8 text-base leading-relaxed" />
+          <div class="flex flex-wrap gap-3">
+            {
+              banner.buttons.map((b) => (
+                <a class={`btn ${b.primary ? "btn-primary" : "btn-outline-primary"}`} href={b.link}>
+                  {b.label}
+                </a>
+              ))
+            }
+          </div>
+        </div>
+        {
+          banner.image && (
+            <div class="lg:col-6">
+              <ImageMod src={banner.image} height={511} width={1050} alt="" format="webp" class="mx-auto w-[95%]" />
+            </div>
+          )
+        }
+      </div>
+      {
+        this_week?.paper && (
+          <div class="mt-10 flex flex-col gap-1 rounded-lg bg-light px-5 py-3 text-sm md:mt-12 md:flex-row md:items-center md:gap-4 dark:bg-darkmode-light">
+            <span class="inline-flex shrink-0 items-center gap-2 font-semibold text-text-dark dark:text-darkmode-text-dark">
+              <FaBookOpen className="h-4 w-4" />
+              이번 주 함께 읽는 논문
+            </span>
+            {this_week.link ? (
+              <a class="min-w-0 truncate underline underline-offset-4" href={this_week.link} target="_blank" rel="noopener noreferrer">
+                {this_week.paper}
+              </a>
+            ) : (
+              <span class="min-w-0 truncate">{this_week.paper}</span>
+            )}
+            {(this_week.presenter || this_week.date) && (
+              <span class="shrink-0 text-text-light md:ml-auto dark:text-darkmode-text-light">
+                {[
+                  this_week.presenter && `발표 ${authorName(authorMap, this_week.presenter)}`,
+                  this_week.date && dateFormat(this_week.date),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            )}
+          </div>
+        )
+      }
+    </div>
+  </section>
+
+  <!-- 2. 최신 논문 리뷰 -->
+  <section class="home-section bg-gradient">
+    <div class="container">
+      <div class="mb-6 flex items-end justify-between">
+        <h2 class="section-title">논문 리뷰</h2>
+        <a class="inline-flex items-center gap-2 font-semibold" href="/blog">
+          전체 보기 <FaArrowRight className="h-3.5 w-3.5" />
+        </a>
+      </div>
+      <div class="row -mb-12">
+        {
+          latest.map((post) => (
+            <div class="mb-12 md:col-6 lg:col-4">
+              <BlogCard data={post} />
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- 리뷰 기록 (잔디) -->
+  <section class="home-section">
+    <div class="container">
+      <h2 class="section-title mb-6">리뷰 기록</h2>
+      <PostHeatmap />
+    </div>
+  </section>
+
+  <!-- 3. 참여자 -->
+  <section class="home-section">
+    <div class="container text-center">
+      <h2 class="section-title mb-6">참여자</h2>
+      <ul class="flex flex-wrap justify-center gap-10">
+        {
+          authors.map((a) => (
+            <li>
+              <a href={`/authors/${a.id}`} class="group block w-28">
+                {a.data.image && (
+                  <ImageMod
+                    src={a.data.image}
+                    width={112}
+                    height={112}
+                    alt={a.data.title}
+                    format="webp"
+                    class="mx-auto mb-3 rounded-full transition group-hover:scale-105"
+                  />
+                )}
+                <span class="font-semibold text-text-dark dark:text-darkmode-text-dark">{a.data.title}</span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+</Base>

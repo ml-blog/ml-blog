@@ -1,0 +1,51 @@
+{
+  "comments": {
+    "enable": true,
+    "repo": "",
+    "repo_id": "",
+    "category": "Comments",
+    "category_id": "",
+    "mapping": "pathname",
+    "lang": "ko"
+  },
+  "likes": {
+    "enable": true
+  },
+  "share": {
+    "enable": true
+  },
+  "music": {
+    "enable": true
+  },
+  "paper-box": {
+    "enable": true
+  },
+  "toc": {
+    "enable": true,
+    "min_depth": 2,
+    "max_depth": 3
+  },
+  "prev-next": {
+    "enable": true
+  },
+  "code-copy": {
+    "enable": true
+  },
+  "image-zoom": {
+    "enable": true
+  },
+  "hashtag": {
+    "enable": true
+  },
+  "external-links": {
+    "enable": true
+  },
+  "math": {
+    "enable": true
+  },
+  "town": {
+    "enable": true,
+    "supabase_url": "",
+    "supabase_anon_key": ""
+  }
+}

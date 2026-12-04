@@ -1,0 +1,16 @@
+---
+// 참여자 개인 테마(src/participants/<id>/theme.css)를 그 참여자 영역에만 적용한다.
+// @scope 로 감싸므로 개인 CSS 는 [data-participant="<id>"] 바깥을 바꿀 수 없다.
+const themes = import.meta.glob("/src/participants/*/theme.css", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+}) as Record<string, string>;
+const { id } = Astro.props as { id: string };
+const css = themes[`/src/participants/${id}/theme.css`];
+const scoped = css
+  ? `@scope ([data-participant="${id}"]) {\n${css}\n}`
+  : "";
+---
+
+{scoped && <style is:inline set:html={scoped} />}

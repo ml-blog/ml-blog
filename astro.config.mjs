@@ -1,0 +1,107 @@
+import { unified } from "@astrojs/markdown-remark";
+import mdx from "@astrojs/mdx";
+import react from "@astrojs/react";
+import sitemap from "@astrojs/sitemap";
+import tailwindcss from "@tailwindcss/vite";
+import AutoImport from "astro-auto-import";
+import { defineConfig, fontProviders } from "astro/config";
+import remarkCollapse from "remark-collapse";
+import remarkToc from "remark-toc";
+import sharp from "sharp";
+import config from "./src/config/config.json";
+import features from "./src/config/features.json";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
+import remarkHashtag from "./src/features/hashtag/remark-hashtag.mjs";
+import rehypeExternalLinks from "./src/features/external-links/rehype-external-links.mjs";
+import rehypeFigure from "./src/features/image-zoom/rehype-figure.mjs";
+import remarkCover from "./src/features/cover-image/remark-cover.mjs";
+import theme from "./src/config/theme.json";
+
+
+// Helper to parse font string format: "FontName:wght@400;500;600;700"
+function parseFontString(fontStr) {
+  const [name, weightPart] = fontStr.split(":");
+  let weights = [400]; // default weight
+
+  if (weightPart) {
+    // Extract weights from wght@400;500;600 format
+    const weightMatch = weightPart.match(/wght@?([\d;]+)/);
+    if (weightMatch) {
+      weights = weightMatch[1].split(";").map((w) => parseInt(w, 10));
+    }
+  }
+
+  // remove + from font name and add space
+  const cleanName = name.replace(/\+/g, " ");
+  return { name: cleanName, weights };
+}
+
+// Build fonts configuration from theme.json
+const fontsConfig = Object.entries(theme.fonts.font_family)
+  .filter(([key]) => !key.includes("_type")) // Filter out type entries
+  // src/styles/fonts.css 에서 직접 불러오는 폰트는 Google Fonts 에서 받지 않는다
+  .filter(([, fontStr]) => !(theme.fonts.self_hosted ?? []).includes(parseFontString(fontStr).name))
+  .map(([key, fontStr]) => {
+    const { name, weights } = parseFontString(fontStr);
+    const typeKey = `${key}_type`;
+    const fallback = theme.fonts.font_family[typeKey] || "sans-serif";
+
+    return {
+      name,
+      cssVariable: `--font-${key}`,
+      provider: fontProviders.google(),
+      weights,
+      display: "swap",
+      fallbacks: [fallback],
+    };
+  });
+
+// https://astro.build/config
+export default defineConfig({
+  site: config.site.base_url ? config.site.base_url : "http://examplesite.com",
+  base: config.site.base_path ? config.site.base_path : "/",
+  trailingSlash: config.site.trailing_slash ? "always" : "never",
+  image: { service: sharp() },
+  // 개발 서버 화면 아래 Astro 툴바 끄기
+  devToolbar: { enabled: false },
+  vite: { plugins: [tailwindcss()] },
+  fonts: fontsConfig,
+
+  integrations: [
+    react(),
+    sitemap(),
+    AutoImport({
+      imports: [
+        "@/shortcodes/Button",
+        "@/shortcodes/Accordion",
+        "@/shortcodes/Notice",
+        "@/shortcodes/Video",
+        "@/shortcodes/Youtube",
+        "@/shortcodes/Tabs",
+        "@/shortcodes/Tab",
+      ],
+    }),
+    mdx(),
+  ],
+
+  markdown: {
+    processor: unified({
+      remarkPlugins: [
+        remarkToc,
+        [remarkCollapse, { test: "Table of contents" }],
+        ...(features.math.enable ? [remarkMath] : []),
+        ...(features.hashtag.enable ? [remarkHashtag] : []),
+        remarkCover,
+      ],
+      rehypePlugins: [
+        ...(features.math.enable ? [rehypeKatex] : []),
+        ...(features["external-links"].enable
+          ? [[rehypeExternalLinks, { site: config.site.base_url }]]
+          : []),
+        ...(features["image-zoom"].enable ? [rehypeFigure] : []),
+      ],
+    }),
+    shikiConfig: { theme: "one-dark-pro", wrap: true },
+  },
+});

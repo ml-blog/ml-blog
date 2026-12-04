@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../.astro/collections/profiles.schema.json",
+  "greeting": "안녕하세요! 오늘은 어떤 논문 읽으러 왔어요?",
+  "now_reading": "Attention Is All You Need 다시 읽기",
+  "avatar": {
+    "color": "#5b8def",
+    "hair": "long",
+    "hair_color": "#2a2426",
+    "glasses": "round",
+    "hat": "none",
+    "outfit": "labcoat"
+  },
+  "lab": {
+    "color": "#4f7a9a"
+  }
+}

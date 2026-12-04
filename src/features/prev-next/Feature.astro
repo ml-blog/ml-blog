@@ -1,0 +1,50 @@
+---
+import { FaArrowLeft, FaArrowRight } from "react-icons/fa6";
+const { post, posts = [] } = Astro.props;
+const mine = (posts as any[])
+  .filter((p) => p.data.author === post.data.author)
+  .sort(
+    (a, b) =>
+      new Date(a.data.date ?? 0).valueOf() - new Date(b.data.date ?? 0).valueOf(),
+  );
+const i = mine.findIndex((p) => p.id === post.id);
+const prev = i > 0 ? mine[i - 1] : undefined;
+const next = i >= 0 && i < mine.length - 1 ? mine[i + 1] : undefined;
+---
+
+{
+  (prev || next) && (
+    <nav class="w-full grid gap-4 sm:grid-cols-2" aria-label="같은 작성자의 다른 글">
+      <div>
+        {prev && (
+          <a
+            href={`/blog/${prev.id}`}
+            class="block h-full rounded-lg border border-border p-4 hover:border-text-light dark:border-darkmode-border"
+          >
+            <span class="mb-1 flex items-center gap-2 text-xs text-text-light">
+              <FaArrowLeft className="h-3 w-3" /> 이전 글
+            </span>
+            <span class="font-semibold text-text-dark dark:text-darkmode-text-dark">
+              {prev.data.title}
+            </span>
+          </a>
+        )}
+      </div>
+      <div>
+        {next && (
+          <a
+            href={`/blog/${next.id}`}
+            class="block h-full rounded-lg border border-border p-4 text-right hover:border-text-light dark:border-darkmode-border"
+          >
+            <span class="mb-1 flex items-center justify-end gap-2 text-xs text-text-light">
+              다음 글 <FaArrowRight className="h-3 w-3" />
+            </span>
+            <span class="font-semibold text-text-dark dark:text-darkmode-text-dark">
+              {next.data.title}
+            </span>
+          </a>
+        )}
+      </div>
+    </nav>
+  )
+}

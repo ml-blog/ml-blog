@@ -1,0 +1,44 @@
+{
+  "main": [
+    {
+      "name": "Home",
+      "url": "/"
+    },
+    {
+      "name": "About",
+      "url": "/authors",
+      "hasChildren": true,
+      "children_from": "authors",
+      "children": []
+    },
+    {
+      "name": "Papers",
+      "url": "/blog",
+      "hasChildren": true,
+      "children_from": "authors-papers",
+      "children": []
+    },
+    {
+      "name": "Category",
+      "url": "/categories"
+    },
+    {
+      "name": "Town",
+      "url": "/town"
+    }
+  ],
+  "footer": [
+    {
+      "name": "RSS",
+      "url": "/rss.xml"
+    },
+    {
+      "name": "Tags",
+      "url": "/tags"
+    },
+    {
+      "name": "Privacy Policy",
+      "url": "/privacy-policy"
+    }
+  ]
+}

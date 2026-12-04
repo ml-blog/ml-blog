@@ -1,0 +1,74 @@
+---
+const { settings = {} } = Astro.props;
+const ready = settings.repo && settings.repo_id && settings.category_id;
+---
+
+<section id="comments" class="w-full scroll-mt-24">
+  <h2 class="h4 mb-6">댓글</h2>
+  {
+    ready ? (
+      <div
+        class="giscus-host"
+        data-repo={settings.repo}
+        data-repo-id={settings.repo_id}
+        data-category={settings.category}
+        data-category-id={settings.category_id}
+        data-mapping={settings.mapping ?? "pathname"}
+        data-lang={settings.lang ?? "ko"}
+      />
+    ) : (
+      <div class="rounded-lg border border-dashed border-border p-6 text-sm dark:border-darkmode-border">
+        <p class="mb-1 font-semibold text-text-dark dark:text-darkmode-text-dark">
+          giscus 연결 전입니다
+        </p>
+        <p>
+          저장소에 Discussions를 켜고 <a class="underline" href="https://giscus.app/ko" target="_blank" rel="noopener">giscus.app</a>에서
+          받은 repo_id·category_id를 <code>src/config/features.json</code>의 <code>comments</code> 항목에 넣으면
+          댓글과 좋아요(리액션)가 이 자리에 나타납니다.
+        </p>
+      </div>
+    )
+  }
+</section>
+
+<script>
+  const theme = () =>
+    document.documentElement.classList.contains("dark") ? "dark" : "light";
+
+  const mount = () => {
+    const host = document.querySelector<HTMLElement>(".giscus-host");
+    if (!host || host.dataset.mounted) return;
+    host.dataset.mounted = "1";
+    const s = document.createElement("script");
+    s.src = "https://giscus.app/client.js";
+    s.async = true;
+    s.crossOrigin = "anonymous";
+    const d = host.dataset;
+    Object.entries({
+      "data-repo": d.repo,
+      "data-repo-id": d.repoId,
+      "data-category": d.category,
+      "data-category-id": d.categoryId,
+      "data-mapping": d.mapping,
+      "data-strict": "1",
+      "data-reactions-enabled": "1",
+      "data-emit-metadata": "0",
+      "data-input-position": "top",
+      "data-theme": theme(),
+      "data-lang": d.lang,
+      "data-loading": "lazy",
+    }).forEach(([k, v]) => v && s.setAttribute(k, v));
+    host.appendChild(s);
+  };
+
+  // 다크 모드 전환 시 giscus 테마도 바꾼다
+  new MutationObserver(() => {
+    const frame = document.querySelector<HTMLIFrameElement>("iframe.giscus-frame");
+    frame?.contentWindow?.postMessage(
+      { giscus: { setConfig: { theme: theme() } } },
+      "https://giscus.app",
+    );
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+
+  document.addEventListener("astro:page-load", mount);
+</script>

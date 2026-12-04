@@ -1,0 +1,67 @@
+---
+import config from "@/config/config.json";
+import FeatureSlot from "@/features/FeatureSlot.astro";
+import { authorName, getAuthorMap } from "@/lib/authors";
+import dateFormat from "@/lib/utils/dateFormat";
+import { humanize, plainify, slugify } from "@/lib/utils/textConverter";
+import { FaRegFolder, FaRegUserCircle } from "react-icons/fa";
+import ImageMod from "./ImageMod.astro";
+
+const {
+  summary_length,
+  blog_folder,
+}: { summary_length: number; blog_folder: string } = config.settings;
+const { data } = Astro.props;
+const { title, image, date, author, categories, description } = data.data;
+const authors = await getAuthorMap();
+const summary = description || plainify(data.body?.slice(0, Number(summary_length)) ?? "");
+---
+
+<div class="bg-body dark:bg-darkmode-body">
+  {/* 이미지 비율과 상관없이 썸네일 칸은 항상 같은 크기. 칸을 꽉 채우도록 확대(cover)한다 */}
+  <a
+    href={`/${blog_folder}/${data.id}`}
+    class="mb-6 flex aspect-[2/1] w-full items-center justify-center overflow-hidden rounded-md bg-light dark:bg-darkmode-light"
+    aria-label={title}
+  >
+    {
+      image && (
+        <ImageMod
+          class="h-full w-full object-cover"
+          src={image}
+          alt={title}
+          width={600}
+          height={300}
+          format="webp"
+        />
+      )
+    }
+  </a>
+  <h3 class="mb-3 break-keep text-xl leading-snug">
+    <a href={`/${blog_folder}/${data.id}`}>
+      {title}
+    </a>
+  </h3>
+  <ul class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+    <li>
+      <a href={`/authors/${author}`}>
+        <FaRegUserCircle className={"mr-1.5 -mt-0.5 inline-block"} />
+        {authorName(authors, author)}
+      </a>
+    </li>
+    <li>
+      <FaRegFolder className={"mr-1.5 -mt-0.5 inline-block"} />
+      {
+        categories.map((category: string, index: number) => (
+          <a href={`/categories/${slugify(category)}`}>
+            {humanize(category)}
+            {index !== categories.length - 1 && ","}
+          </a>
+        ))
+      }
+    </li>
+    {date && <li>{dateFormat(date)}</li>}
+    <li><FeatureSlot name="card-meta" post={data} /></li>
+  </ul>
+  <p class="break-keep text-sm leading-relaxed text-text-light dark:text-darkmode-text-light">{summary}</p>
+</div>

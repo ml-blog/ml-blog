@@ -1,0 +1,14 @@
+{
+  "main": [
+    {
+      "name": "github",
+      "icon": "FaGithub",
+      "link": "https://github.com/ml-blog/ml-blog"
+    },
+    {
+      "name": "rss",
+      "icon": "FaRss",
+      "link": "/rss.xml"
+    }
+  ]
+}

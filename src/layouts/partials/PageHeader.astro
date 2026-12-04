@@ -1,0 +1,18 @@
+---
+import Breadcrumbs from "@/components/Breadcrumbs.astro";
+import { humanize } from "@/lib/utils/textConverter";
+
+// raw: 참여자 id처럼 대소문자를 그대로 보여 줄 제목
+const { title = "", raw = false }: { title?: string; raw?: boolean } = Astro.props;
+---
+
+<section>
+  <div class="container text-center">
+    <div
+      class="rounded-2xl bg-gradient-to-b from-body to-light px-8 py-10 dark:from-darkmode-body dark:to-darkmode-light"
+    >
+      <h1 class="text-[1.75rem] md:text-[2rem]" set:text={raw ? title : humanize(title)} />
+      <Breadcrumbs className="mt-6" />
+    </div>
+  </div>
+</section>

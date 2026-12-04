@@ -1,0 +1,39 @@
+---
+import Base from "@/layouts/Base.astro";
+import { getAllTaxonomy, getTaxonomy } from "@/lib/taxonomyParser.astro";
+import { humanize } from "@/lib/utils/textConverter";
+import PageHeader from "@/partials/PageHeader.astro";
+
+const BLOG_FOLDER = "blog";
+
+const categories = await getTaxonomy(BLOG_FOLDER, "categories");
+const allCategories = await getAllTaxonomy(BLOG_FOLDER, "categories");
+---
+
+<Base title={"Categories"}>
+  <PageHeader title={"Categories"} />
+  <section class="section">
+    <div class="container text-center">
+      <ul>
+        {
+          categories.map((category: string) => {
+            const count = allCategories.filter((c) => c === category).length;
+            return (
+              <li class="m-1.5 inline-block">
+                <a
+                  href={`/categories/${category}`}
+                  class="flex items-center rounded-md bg-light py-1.5 pl-4 pr-1.5 text-sm text-text-dark transition hover:bg-border dark:hover:bg-darkmode-border dark:bg-darkmode-light dark:text-darkmode-text-dark"
+                >
+                  {humanize(category)}{" "}
+                  <span class="ml-2 rounded bg-body px-2 text-xs leading-5 dark:bg-darkmode-body">
+                    {count}
+                  </span>
+                </a>
+              </li>
+            );
+          })
+        }
+      </ul>
+    </div>
+  </section>
+</Base>
