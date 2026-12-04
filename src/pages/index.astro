@@ -1,18 +1,15 @@
 ---
-import BlogCard from "@/components/BlogCard.astro";
 import ImageMod from "@/components/ImageMod.astro";
 import PostHeatmap from "@/components/PostHeatmap.astro";
 import Base from "@/layouts/Base.astro";
 import { authorName, getAuthorMap, getAuthors } from "@/lib/authors";
-import { getListPage, getSinglePage } from "@/lib/contentParser.astro";
+import { getListPage } from "@/lib/contentParser.astro";
 import dateFormat from "@/lib/utils/dateFormat";
-import { sortByDate } from "@/lib/utils/sortFunctions";
 import { markdownify } from "@/lib/utils/textConverter";
-import { FaArrowRight, FaBookOpen } from "react-icons/fa6";
+import { FaBookOpen } from "react-icons/fa6";
 
 const homepage = await getListPage("homepage", "-index");
-const { banner, this_week, latest_posts } = homepage.data;
-const latest = sortByDate(await getSinglePage("blog")).slice(0, latest_posts);
+const { banner, this_week } = homepage.data;
 const authors = await getAuthors();
 const authorMap = await getAuthorMap();
 ---
@@ -38,7 +35,7 @@ const authorMap = await getAuthorMap();
         {
           banner.image && (
             <div class="lg:col-6">
-              <ImageMod src={banner.image} height={511} width={1050} alt="" format="webp" class="mx-auto w-[95%]" />
+              <ImageMod src={banner.image} height={511} width={1050} alt="" format="webp" class="mx-auto w-4/5" />
             </div>
           )
         }
@@ -70,27 +67,6 @@ const authorMap = await getAuthorMap();
           </div>
         )
       }
-    </div>
-  </section>
-
-  <!-- 2. 최신 논문 리뷰 -->
-  <section class="home-section bg-gradient">
-    <div class="container">
-      <div class="mb-6 flex items-end justify-between">
-        <h2 class="section-title">논문 리뷰</h2>
-        <a class="inline-flex items-center gap-2 font-semibold" href="/blog">
-          전체 보기 <FaArrowRight className="h-3.5 w-3.5" />
-        </a>
-      </div>
-      <div class="row -mb-12">
-        {
-          latest.map((post) => (
-            <div class="mb-12 md:col-6 lg:col-4">
-              <BlogCard data={post} />
-            </div>
-          ))
-        }
-      </div>
     </div>
   </section>
 
