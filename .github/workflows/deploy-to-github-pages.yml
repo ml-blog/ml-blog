@@ -50,7 +50,7 @@ jobs:
         run: pnpm run build
         working-directory: ${{ env.BUILD_PATH }}
         env:
-          # https://ml-blog.github.io/ml-blog/ 하위 경로에 배포
+          # GitHub 이 알려주는 경로로 배포 (ml-blog.github.io 저장소라 루트 "/")
           BASE_PATH: ${{ steps.pages.outputs.base_path }}
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

@@ -3,12 +3,7 @@
   "greeting": "양자화 얘기라면 언제든 환영이에요 🙂",
   "now_reading": "Hyperspherical Quantization",
   "avatar": {
-    "color": "#55a07a",
-    "hair": "short",
-    "hair_color": "#2a2426",
-    "glasses": "none",
-    "hat": "headphones",
-    "outfit": "hoodie"
+    "preset": "hacker"
   },
   "lab": {
     "color": "#b85c4b"

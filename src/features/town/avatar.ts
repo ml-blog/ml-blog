@@ -2,6 +2,9 @@
 // 헤어·헤어색·안경·모자/액세서리·의상·의상색을 고를 수 있다.
 import { hash } from "./world";
 
+// 마을의 내 캐릭터가 저장되는 곳 (Papers 글쓰기에서 프로필 사진을 고르면 여기도 바꾼다)
+export const TOWN_ME_KEY = "ml-blog-town-me";
+
 export const HAIRS = ["short", "side", "bun", "long", "fluffy"] as const;
 // 머리 색: 검정 #2a2426 · 갈색 #5a3a26 · 밝은 갈색 #8a5a34 · 금발 #e2b86a
 export const HAIR_COLORS = ["#2a2426", "#5a3a26", "#8a5a34", "#e2b86a"] as const;

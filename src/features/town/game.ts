@@ -1,5 +1,6 @@
 import {
   COLORS,
+  TOWN_ME_KEY,
   FACES,
   HAIRS,
   HATS,
@@ -37,7 +38,6 @@ import {
 } from "./draw";
 import { buildExp, buildLab, buildLibrary, type Room } from "./interior";
 import { connectPresence, type PeerState, type Presence } from "./presence";
-import { mountWriter } from "./writer";
 import type { Building, Interactable, Rect, Seat, TownAuthor, TownData, TownPost } from "./types";
 import { T, buildWorld, distToRect, inRect, seeded, type World } from "./world";
 
@@ -45,7 +45,7 @@ const SPEED = 170;
 const REACH = 30;
 const RADIUS = 9;
 const EMOTES = ["👋", "❤️", "😂", "💡"];
-const ME_KEY = "ml-blog-town-me";
+const ME_KEY = TOWN_ME_KEY;
 const LIKE_KEY = "ml-blog-likes";
 const READ_KEY = "ml-blog-town-read";
 const BANNERS = ["#c8574d", "#5c7fc4", "#e6b84a", "#8f7bc8"];
@@ -929,52 +929,6 @@ export function mountTown(root: HTMLElement): () => void {
   const onVisible = () => !document.hidden && void pollLive();
   document.addEventListener("visibilitychange", onVisible);
 
-  // ---------- 글쓰기 (GitHub 로그인) ----------
-  const writeBtn = root.querySelector<HTMLButtonElement>("[data-town-write]");
-  const writer = data.writing
-    ? mountWriter(root.querySelector<HTMLElement>(".town-stage")!, data, {
-        onPublished: (post) => {
-          addPosts([post], { pending: true, quiet: true });
-          toast(`✅ 올렸어요 · 「${post.title}」 · 이제 ${data.posts.length}편 (글 페이지는 1분쯤 뒤 열려요)`);
-        },
-        onThisWeek: (w) => {
-          setThisWeek(w, false);
-          toast(`📌 이번 주 논문을 「${w.paper}」로 바꿨어요`);
-        },
-        onProfile: (a, isNew, lookChanged) => {
-          // 프로필 사진으로 고른 캐릭터를 마을의 내 캐릭터에도 그대로 입힌다
-          if (lookChanged) {
-            me.look = cleanLook(a.look, me.look);
-            saveMe();
-            paintEditBtn();
-            broadcast(true);
-          }
-          const cur = data.authors.find((x) => x.id === a.id);
-          if (cur) {
-            Object.assign(cur, a, { image: cur.image, lab: cur.lab });
-            const npc = npcs.find((n) => n.authorId === a.id);
-            if (npc) {
-              npc.name = a.name;
-              npc.greeting = a.greeting;
-              npc.look = cleanLook(a.look, npc.look);
-            }
-          }
-          renderPanel();
-          toast(isNew ? `🙋 ${a.name} 님, 환영해요! 1분쯤 뒤 새로고침하면 마을에 연구실이 생겨요` : "🙋 프로필을 저장했어요");
-        },
-        getLook: () => me.look,
-        onOpenChange: (open) => {
-          writeBtn?.setAttribute("aria-expanded", String(open));
-          if (!open) canvas.focus({ preventScroll: true });
-        },
-      })
-    : null;
-  const onWrite = () => (writer?.isOpen() ? writer.close() : void writer?.open());
-  if (writeBtn) {
-    if (writer) writeBtn.addEventListener("click", onWrite);
-    else writeBtn.hidden = true;
-  }
-
   // ---------- 루프 ----------
   let last = performance.now();
   let raf = 0;
@@ -1306,8 +1260,6 @@ export function mountTown(root: HTMLElement): () => void {
     clearInterval(liveTimer);
     clearTimeout(toastTimer);
     document.removeEventListener("visibilitychange", onVisible);
-    writeBtn?.removeEventListener("click", onWrite);
-    writer?.destroy();
     leave();
     presence?.close();
     ro.disconnect();

@@ -11,9 +11,9 @@
 
 이름, 소개, 프로필 사진, 음악 주소, SNS는 `src/content/authors/<id>.md`에 둡니다.
 
-## 마을에서 바로 쓰기 (GitHub 로그인)
+## Papers에서 바로 쓰기 (GitHub 로그인)
 
-Town 위쪽의 **✍️ 글쓰기** 버튼을 누르고 GitHub 로 로그인하면, 파일을 고치지 않고도 마을 안에서 바로 할 수 있습니다.
+**Papers** 페이지 위쪽의 **✍️ 글쓰기** 버튼을 누르고 GitHub 로 로그인하면, 파일을 고치지 않고도 바로 할 수 있습니다.
 
 | 탭 | 저장되는 파일 |
 | --- | --- |
@@ -21,7 +21,7 @@ Town 위쪽의 **✍️ 글쓰기** 버튼을 누르고 GitHub 로 로그인하�
 | 📌 이번 주 논문 | `src/content/homepage/-index.md` 의 `this_week` |
 | 🙋 내 프로필 | `src/content/authors/<GitHub 아이디>.md`, `src/participants/<GitHub 아이디>/profile.json` |
 
-저장하면 저장소 `main` 에 바로 커밋되고, GitHub Actions 가 사이트를 다시 배포합니다(1분쯤). 마을은 배포를 기다리지 않고 바로 새 글·논문 수·게시판을 바꿔 보여 주고, 다른 사람의 마을도 1분 안에 새로고침 없이 따라 바뀝니다(`/town-posts.json` 을 1분마다 확인).
+저장하면 저장소 `main` 에 바로 커밋되고, GitHub Actions 가 사이트를 다시 배포합니다(1분쯤). 마을은 배포가 끝나면 1분 안에 새로고침 없이 새 글·논문 수·게시판을 바꿔 보여 줍니다(`/town-posts.json` 을 1분마다 확인).
 
 - 글을 올리려면 GitHub 계정이 이 저장소의 **협업자(Collaborator)** 여야 합니다. 저장소 Settings → Collaborators 에서 추가합니다.
 - 처음 프로필을 등록하면 참여자 id 는 GitHub 아이디(소문자)가 되고, 배포 뒤 새로고침하면 마을에 내 연구실이 생깁니다.
@@ -33,13 +33,13 @@ Town 위쪽의 **✍️ 글쓰기** 버튼을 누르고 GitHub 로 로그인하�
 - **"GitHub 로 로그인" 버튼 (설정 필요)**: GitHub Pages 는 로그인 처리를 못 하므로 작은 인증 서버가 필요합니다.
   1. GitHub → Settings → Developer settings → **OAuth Apps** → New OAuth App 을 만듭니다. Homepage URL 은 사이트 주소, Authorization callback URL 은 아래 2번 Worker 주소 + `/callback`.
   2. [sveltia-cms-auth](https://github.com/sveltia/sveltia-cms-auth) 를 Cloudflare Workers(무료)에 배포하고, 1번의 Client ID·Client Secret 을 Worker 환경 변수 `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` 에, 허용할 사이트 도메인을 `ALLOWED_DOMAINS` 에 넣습니다.
-  3. `src/config/features.json` 의 `town.writing.auth_url` 에 Worker 주소를 적습니다. 같은 주소를 `public/admin/config.yml` 의 `backend.base_url` 에 적으면 `/admin/` 도 같은 버튼으로 로그인합니다.
+  3. `src/config/features.json` 의 `writing.auth_url` 에 Worker 주소를 적습니다. 같은 주소를 `public/admin/config.yml` 의 `backend.base_url` 에 적으면 `/admin/` 도 같은 버튼으로 로그인합니다.
 
-마을 글쓰기를 끄려면 `features.json` 의 `town.writing.enable` 을 `false` 로 둡니다.
+글쓰기를 끄려면 `features.json` 의 `writing.enable` 을 `false` 로 둡니다.
 
 ## 새 참여자 추가
 
-마을의 **🙋 프로필 등록** 탭을 쓰면 아래 과정이 자동으로 됩니다. 직접 하려면:
+Papers 글쓰기의 **🙋 내 프로필** 탭을 쓰면 아래 과정이 자동으로 됩니다. 직접 하려면:
 
 1. `src/content/authors/<id>.md`를 만듭니다. 기존 파일을 복사하면 됩니다.
 2. `_template` 폴더를 `<id>` 이름으로 복사하고 `profile.json`과 `lab.ts`를 고칩니다.
@@ -54,7 +54,7 @@ Town 위쪽의 **✍️ 글쓰기** 버튼을 누르고 GitHub 로 로그인하�
   - 이 모습이 그대로 **프로필 사진**이 됩니다 (홈, About, 작성자 페이지, 마을 집 카드). 이미지 주소는 `/avatars/<id>.svg`.
   - `preset`: 미리 만든 캐릭터 중 하나로 시작합니다. 아래 항목을 같이 적으면 그 부분만 바뀝니다.
     `scholar`(학자) · `hacker`(해커) · `dreamer`(몽상가) · `explorer`(탐험가) · `thinker`(사색가) · `nightowl`(올빼미) · `tinkerer`(발명가) · `cool`(쿨가이) · `sunny`(햇살) · `bookworm`(책벌레) · `kitty`(고양이) · `professor`(교수님) · `musician`(음악가) · `sleepy`(잠꾸러기) · `engineer`(엔지니어) · `rookie`(새내기).
-    후보 그림은 `/avatars/<preset>.svg`에서 볼 수 있고, 마을의 **🙋 프로필 등록** 탭에서 골라도 됩니다.
+    후보 그림은 `/avatars/<preset>.svg`에서 볼 수 있고, Papers 글쓰기의 **🙋 내 프로필** 탭에서 골라도 됩니다. 고른 캐릭터는 마을의 내 캐릭터에도 입혀집니다.
   - `hair`: `short`(짧은 머리) | `side`(옆가르마) | `bun`(똥머리) | `long`(긴 머리) | `fluffy`(곱슬)
   - `hair_color`: 머리 색 (`#rrggbb`). 마을 편집기 색: 검정 `#2a2426` · 갈색 `#5a3a26` · 밝은 갈색 `#8a5a34` · 금발 `#e2b86a`
   - `glasses`: `none` | `round` | `square` | `thin` | `sun`(선글라스)

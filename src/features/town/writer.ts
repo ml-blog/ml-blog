@@ -1,9 +1,9 @@
-// 마을 안 글쓰기 창: GitHub 로 로그인하면
+// Papers 페이지의 글쓰기 창: GitHub 로 로그인하면
 //  - 논문 리뷰 올리기        → src/content/blog/<참여자>/<주소>.md
 //  - 이번 주 함께 읽는 논문  → src/content/homepage/-index.md 의 this_week
 //  - 내 프로필(About)        → src/content/authors/<id>.md + src/participants/<id>/profile.json
 // 을 저장소에 바로 커밋한다. 커밋되면 GitHub Actions 가 사이트를 다시 배포하고(약 1분),
-// 마을은 그 전부터 바뀐 내용을 보여 준다.
+// 마을은 /town-posts.json 을 1분마다 확인해 새 글을 바로 보여 준다.
 import { slug } from "github-slugger";
 import { AVATAR_PRESETS, PRESET_IDS, avatarDataUrl, cleanLook, lookFromSeed, type Look } from "./avatar";
 import type { TownAuthor, TownData, TownPost } from "./types";
@@ -13,6 +13,8 @@ const API = "https://api.github.com";
 
 type User = { login: string; avatar: string; name: string };
 type Writing = NonNullable<TownData["writing"]>;
+// 글쓰기 창에 필요한 사이트 정보 (빌드 때 src/lib/writerData.ts 가 만든다)
+export type WriterData = Pick<TownData, "posts" | "authors" | "thisWeek" | "writing">;
 type Tab = "post" | "week" | "profile";
 type ThisWeek = NonNullable<TownData["thisWeek"]>;
 
@@ -20,7 +22,7 @@ export type WriterHooks = {
   onPublished: (post: TownPost) => void;
   onThisWeek: (week: ThisWeek) => void;
   onProfile: (author: TownAuthor, isNew: boolean, lookChanged: boolean) => void;
-  getLook: () => Look; // 마을에서 꾸민 내 캐릭터 → 프로필 아바타로
+  getLook: () => Look | null; // 마을에서 꾸민 내 캐릭터 (없으면 null) → 프로필 아바타로
   onOpenChange?: (open: boolean) => void;
 };
 
@@ -116,7 +118,7 @@ const lookToProfile = (l: Look) => ({
   face: l.face,
 });
 
-export function mountWriter(host: HTMLElement, data: TownData, hooks: WriterHooks) {
+export function mountWriter(host: HTMLElement, data: WriterData, hooks: WriterHooks) {
   const cfg = data.writing as Writing;
   let token = sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY) || "";
   let user: User | null = null;
@@ -186,7 +188,7 @@ export function mountWriter(host: HTMLElement, data: TownData, hooks: WriterHook
     return null;
   };
 
-  // features.json town.writing.auth_url 이 있으면 GitHub OAuth 팝업 (Decap/Sveltia 인증 서버와 같은 방식)
+  // features.json writing.auth_url 이 있으면 GitHub OAuth 팝업 (Decap/Sveltia 인증 서버와 같은 방식)
   const oauth = () =>
     new Promise<string>((resolve, reject) => {
       const base = cfg.authUrl!.replace(/\/$/, "");
@@ -360,10 +362,11 @@ export function mountWriter(host: HTMLElement, data: TownData, hooks: WriterHook
       `<label class="town-look" title="${esc(label)}"><input type="radio" name="look" value="${esc(value)}"${checked ? " checked" : ""} />
         <img src="${avatarDataUrl(look)}" alt="" /><span>${esc(label)}</span></label>`;
     const current = a ? cleanLook(a.look, lookFromSeed(id)) : null;
+    const town = hooks.getLook();
     return `<fieldset class="town-writer-looks"><legend>프로필 사진 (마을 캐릭터와 같아요)</legend><div class="town-looks">
       ${current ? opt("keep", current, "지금 사진", true) : ""}
-      ${opt("town", hooks.getLook(), "마을에서 꾸민 모습", !current)}
-      ${PRESET_IDS.map((p) => opt(p, { ...AVATAR_PRESETS[p].look }, AVATAR_PRESETS[p].name, false)).join("")}
+      ${town ? opt("town", town, "마을에서 꾸민 모습", !current) : ""}
+      ${PRESET_IDS.map((p, i) => opt(p, { ...AVATAR_PRESETS[p].look }, AVATAR_PRESETS[p].name, !current && !town && i === 0)).join("")}
     </div></fieldset>`;
   };
 
@@ -514,7 +517,8 @@ export function mountWriter(host: HTMLElement, data: TownData, hooks: WriterHook
     }
     // 고른 캐릭터 → profile.json 의 avatar (후보면 { preset } 한 줄)
     const choice = (form.querySelector<HTMLInputElement>("input[name=look]:checked")?.value ?? "keep") as string;
-    if (choice === "town") json.avatar = lookToProfile(hooks.getLook());
+    const town = hooks.getLook();
+    if (choice === "town" && town) json.avatar = lookToProfile(town);
     else if (choice in AVATAR_PRESETS) json.avatar = { preset: choice };
     const look = (json.avatar as Record<string, string> | undefined) ?? me()?.look;
     json.greeting = v("greeting") || undefined;

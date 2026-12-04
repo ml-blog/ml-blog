@@ -32,7 +32,7 @@
   "navigation_button": {
     "enable": false,
     "label": "GitHub",
-    "link": "https://github.com/ml-blog/ml-blog"
+    "link": "https://github.com/ml-blog/ml-blog.github.io"
   },
   "google_tag_manager": {
     "enable": false,
