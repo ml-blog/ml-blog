@@ -54,10 +54,12 @@ const { theme_switcher }: { theme_switcher: boolean } = config.settings;
           />
         )}
       </>
-    ) : logo_text ? (
-      logo_text
     ) : (
-      title
+      <span class="inline-flex items-center gap-2">
+        {/* 픽셀 아이콘: public/images/logo-icon.svg (파비콘과 같은 그림) */}
+        <img src="/images/logo-icon.svg" alt="" width="28" height="28" class="h-7 w-7" style="image-rendering: pixelated" />
+        {logo_text || title}
+      </span>
     )
   }
 </a>

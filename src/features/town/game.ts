@@ -11,6 +11,7 @@ import {
   previewUrl,
   randomLook,
   type Look,
+  avatarDataUrl,
 } from "./avatar";
 import {
   FONT,
@@ -36,6 +37,7 @@ import {
 } from "./draw";
 import { buildExp, buildLab, buildLibrary, type Room } from "./interior";
 import { connectPresence, type PeerState, type Presence } from "./presence";
+import { mountWriter } from "./writer";
 import type { Building, Interactable, Rect, Seat, TownAuthor, TownData, TownPost } from "./types";
 import { T, buildWorld, distToRect, inRect, seeded, type World } from "./world";
 
@@ -131,6 +133,17 @@ export function mountTown(root: HTMLElement): () => void {
   const ctx = canvas.getContext("2d")!;
   const mini = root.querySelector<HTMLCanvasElement>("[data-town-minimap]")!;
   const mctx = mini.getContext("2d")!;
+
+  // 픽셀 느낌: 월드는 PIX 배 작은 캔버스에 그린 뒤 계단 현상 그대로 확대한다.
+  // 글자는 작게 그리면 읽을 수 없으니, 월드에서 그린 글자는 모아 두었다가 원래 해상도로 덧그린다.
+  const PIX = 2;
+  const low = document.createElement("canvas");
+  const lctx = low.getContext("2d")!;
+  type QueuedText = { m: DOMMatrix; font: string; fill: CanvasRenderingContext2D["fillStyle"]; align: CanvasTextAlign; base: CanvasTextBaseline; alpha: number; text: string; x: number; y: number; max?: number };
+  const textQueue: QueuedText[] = [];
+  lctx.fillText = (text: string, x: number, y: number, max?: number) => {
+    textQueue.push({ m: lctx.getTransform(), font: lctx.font, fill: lctx.fillStyle, align: lctx.textAlign, base: lctx.textBaseline, alpha: lctx.globalAlpha, text, x, y, max });
+  };
   const panel = root.querySelector<HTMLElement>("[data-town-panel]")!;
   const statusEl = root.querySelector<HTMLElement>("[data-town-status]")!;
   const search = root.querySelector<HTMLInputElement>("[data-town-search]")!;
@@ -140,6 +153,8 @@ export function mountTown(root: HTMLElement): () => void {
   const editor = root.querySelector<HTMLElement>("[data-town-editor]")!;
 
   const me = loadMe();
+  // 마을에서 방금 올려 아직 배포되지 않은 글 (배포된 목록에 나타나면 지운다)
+  const pendingIds = new Set<string>();
   const paintEditBtn = () => {
     editBtn.style.background = `${me.look.color} url(${previewUrl(me.look, "head", 1)}) center 30% / 130% no-repeat`;
   };
@@ -202,13 +217,17 @@ export function mountTown(root: HTMLElement): () => void {
   // ---------- 화면 크기 ----------
   let vw = 0;
   let vh = 0;
+  let dpr = 1;
   const resize = () => {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
     vw = canvas.clientWidth;
     vh = canvas.clientHeight;
     canvas.width = Math.round(vw * dpr);
     canvas.height = Math.round(vh * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    low.width = Math.ceil(vw / PIX);
+    low.height = Math.ceil(vh / PIX);
+    lctx.imageSmoothingEnabled = false;
     mini.width = Math.round(mini.clientWidth * dpr);
     mini.height = Math.round(mini.clientHeight * dpr);
     mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -292,7 +311,7 @@ export function mountTown(root: HTMLElement): () => void {
   // 사람·연구실에 다가갔을 때 함께 쓰는 프로필 카드
   const profileCard = (a: TownAuthor, kicker: string, quote?: string) => `<div class="town-house">
       <a class="town-house-photo" href="${a.url}" aria-label="${esc(a.name)} 프로필">${
-        a.image ? `<img src="${esc(a.image)}" alt="" />` : `<span>${esc(a.name.slice(0, 1))}</span>`
+        `<img src="${avatarDataUrl(cleanLook(a.look, lookFromSeed(a.id)))}" alt="" />`
       }</a>
       <div class="town-house-body">
         ${kicker ? `<p class="town-panel-kicker">${esc(kicker)}</p>` : ""}
@@ -335,7 +354,7 @@ export function mountTown(root: HTMLElement): () => void {
       }
     } else if (f.kind === "shelf") {
       const p = f.post;
-      html = `<p class="town-panel-kicker">${esc(p.category)} · ${esc(p.authorName)} · ${day(p.date)}</p>
+      html = `<p class="town-panel-kicker">${esc(p.category)} · ${esc(p.authorName)} · ${day(p.date)}${pendingIds.has(p.id) ? " · ⏳ 배포 중" : ""}</p>
         <p class="town-panel-title">${esc(p.title)}</p>
         ${p.summary ? `<p class="town-panel-text">${esc(p.summary)}</p>` : ""}
         <div class="town-panel-actions">${readBtn(p)}</div>`;
@@ -410,7 +429,7 @@ export function mountTown(root: HTMLElement): () => void {
       html = `<p class="town-panel-kicker">📌 광장 게시판</p>`;
       html += w?.paper
         ? `<p class="town-panel-title">이번 주에 읽을 논문</p>
-           <p class="town-panel-text"><b>${esc(w.paper)}</b>${w.presenter || w.date ? `<br/>${[w.presenter && `발표 ${esc(w.presenter)}`, w.date].filter(Boolean).join(" · ")}` : ""}</p>
+           <p class="town-panel-text"><b class="town-oneline" title="${esc(w.paper)}">${esc(w.paper)}</b>${w.presenter || w.date ? `${[w.presenter && `발표 ${esc(w.presenter)}`, w.date].filter(Boolean).join(" · ")}` : ""}</p>
            ${w.link ? `<div class="town-panel-actions"><a class="btn btn-primary btn-sm" href="${w.link}" target="_blank" rel="noopener noreferrer">논문 보기 <span class="opacity-60">(Enter)</span></a></div>` : ""}`
         : `<p class="town-panel-text">이번 주 논문이 아직 정해지지 않았어요.</p>`;
     }
@@ -418,7 +437,7 @@ export function mountTown(root: HTMLElement): () => void {
     // 버튼이 하나뿐인 카드는 버튼을 글 오른쪽에 둬서 카드 높이를 줄인다
     panel.classList.remove("town-panel-inline");
     const acts = panel.querySelector<HTMLElement>(":scope > .town-panel-actions");
-    if (acts && acts.children.length === 1 && !panel.querySelector(".town-pick, .town-house")) {
+    if (acts && acts.children.length === 1 && !panel.querySelector(".town-pick, .town-house, .town-oneline")) {
       const main = document.createElement("div");
       main.className = "town-panel-main";
       while (panel.firstChild && panel.firstChild !== acts) main.appendChild(panel.firstChild);
@@ -849,6 +868,113 @@ export function mountTown(root: HTMLElement): () => void {
   const leave = () => presence?.send({ ...myState(), leave: true });
   window.addEventListener("pagehide", leave);
 
+  // ---------- 새 글·이번 주 논문 실시간 반영 ----------
+  const toastEl = root.querySelector<HTMLElement>("[data-town-toast]");
+  let toastTimer = 0;
+  const toast = (text: string) => {
+    if (!toastEl) return;
+    toastEl.textContent = text;
+    toastEl.hidden = false;
+    toastEl.classList.remove("is-on");
+    void toastEl.offsetWidth;
+    toastEl.classList.add("is-on");
+    clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => (toastEl.hidden = true), 4500);
+  };
+  const addPosts = (incoming: TownPost[], opts: { pending?: boolean; quiet?: boolean } = {}) => {
+    if (!opts.pending) for (const p of incoming) pendingIds.delete(p.id);
+    const fresh = incoming.filter((p) => !data.posts.some((x) => x.id === p.id));
+    if (!fresh.length) return 0;
+    for (const p of fresh) {
+      data.posts.push(p); // 도서관 건물은 data.posts 를 그대로 쓴다
+      if (opts.pending) pendingIds.add(p.id);
+      const lab = world.buildings.find((b) => b.kind === "lab" && b.author?.id === p.author);
+      if (lab && lab.posts !== data.posts) lab.posts.push(p);
+      const npc = npcs.find((n) => n.authorId === p.author);
+      if (npc && (!npc.latest || p.date > npc.latest.date)) npc.latest = p;
+    }
+    // 지금 보고 있는 방이면 책장·게시판을 다시 짓는다
+    if (room && lastBuilding && (lastBuilding.kind === "library" || fresh.some((p) => lastBuilding!.author?.id === p.author)))
+      enter(lastBuilding, { x: player.x, y: player.y });
+    else renderPanel();
+    if (!opts.quiet)
+      toast(
+        fresh.length === 1
+          ? `📄 새 논문 · ${fresh[0].authorName} 「${fresh[0].title}」 · 이제 ${data.posts.length}편`
+          : `📄 새 논문 ${fresh.length}편 · 이제 ${data.posts.length}편`,
+      );
+    return fresh.length;
+  };
+  const setThisWeek = (w: TownData["thisWeek"], announce = true) => {
+    const before = data.thisWeek?.paper;
+    data.thisWeek = w;
+    renderPanel();
+    if (announce && w?.paper && w.paper !== before) toast(`📌 이번 주 논문 · ${w.paper}`);
+  };
+  // 배포된 최신 목록을 1분마다 확인한다 (다른 사람이 올린 글도 새로고침 없이 나타난다)
+  const pollLive = async () => {
+    if (document.hidden) return;
+    try {
+      const res = await fetch(`/town-posts.json?t=${Date.now()}`, { cache: "no-store" });
+      if (!res.ok) return;
+      const j = (await res.json()) as { posts: TownPost[]; thisWeek?: TownData["thisWeek"] };
+      if (!alive) return;
+      addPosts(j.posts);
+      if (j.thisWeek?.paper && j.thisWeek.paper !== data.thisWeek?.paper) setThisWeek(j.thisWeek);
+    } catch {
+      /* 오프라인이면 다음에 */
+    }
+  };
+  const liveTimer = window.setInterval(pollLive, 60_000);
+  const onVisible = () => !document.hidden && void pollLive();
+  document.addEventListener("visibilitychange", onVisible);
+
+  // ---------- 글쓰기 (GitHub 로그인) ----------
+  const writeBtn = root.querySelector<HTMLButtonElement>("[data-town-write]");
+  const writer = data.writing
+    ? mountWriter(root.querySelector<HTMLElement>(".town-stage")!, data, {
+        onPublished: (post) => {
+          addPosts([post], { pending: true, quiet: true });
+          toast(`✅ 올렸어요 · 「${post.title}」 · 이제 ${data.posts.length}편 (글 페이지는 1분쯤 뒤 열려요)`);
+        },
+        onThisWeek: (w) => {
+          setThisWeek(w, false);
+          toast(`📌 이번 주 논문을 「${w.paper}」로 바꿨어요`);
+        },
+        onProfile: (a, isNew, lookChanged) => {
+          // 프로필 사진으로 고른 캐릭터를 마을의 내 캐릭터에도 그대로 입힌다
+          if (lookChanged) {
+            me.look = cleanLook(a.look, me.look);
+            saveMe();
+            paintEditBtn();
+            broadcast(true);
+          }
+          const cur = data.authors.find((x) => x.id === a.id);
+          if (cur) {
+            Object.assign(cur, a, { image: cur.image, lab: cur.lab });
+            const npc = npcs.find((n) => n.authorId === a.id);
+            if (npc) {
+              npc.name = a.name;
+              npc.greeting = a.greeting;
+              npc.look = cleanLook(a.look, npc.look);
+            }
+          }
+          renderPanel();
+          toast(isNew ? `🙋 ${a.name} 님, 환영해요! 1분쯤 뒤 새로고침하면 마을에 연구실이 생겨요` : "🙋 프로필을 저장했어요");
+        },
+        getLook: () => me.look,
+        onOpenChange: (open) => {
+          writeBtn?.setAttribute("aria-expanded", String(open));
+          if (!open) canvas.focus({ preventScroll: true });
+        },
+      })
+    : null;
+  const onWrite = () => (writer?.isOpen() ? writer.close() : void writer?.open());
+  if (writeBtn) {
+    if (writer) writeBtn.addEventListener("click", onWrite);
+    else writeBtn.hidden = true;
+  }
+
   // ---------- 루프 ----------
   let last = performance.now();
   let raf = 0;
@@ -963,12 +1089,17 @@ export function mountTown(root: HTMLElement): () => void {
 
   const draw = (t: number, now: number) => {
     const { cx, cy, z } = camera();
-    ctx.clearRect(0, 0, vw, vh);
-    ctx.fillStyle = room ? "#3b2d26" : "#8cc46a";
-    ctx.fillRect(0, 0, vw, vh);
-    ctx.save();
-    ctx.scale(z, z);
-    ctx.translate(-Math.round(cx), -Math.round(cy));
+    // 카메라를 저해상도 픽셀 단위로 맞춰 움직일 때 지글거리지 않게 한다
+    const ox = (Math.round((cx * z) / PIX) * PIX) / z;
+    const oy = (Math.round((cy * z) / PIX) * PIX) / z;
+    const g = lctx;
+    textQueue.length = 0;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = room ? "#3b2d26" : "#8cc46a";
+    g.fillRect(0, 0, low.width, low.height);
+    g.save();
+    g.scale(z / PIX, z / PIX);
+    g.translate(-ox, -oy);
 
     // 깊이 순서(y)대로 그린다
     type D = { y: number; fn: () => void };
@@ -977,77 +1108,100 @@ export function mountTown(root: HTMLElement): () => void {
     if (room) {
       const r = room;
       const boardMemos = r.kind === "lab" && r.author ? loadMemosCached(r.author.id) : [];
-      ctx.drawImage(roomBg!, 0, 0);
+      g.drawImage(roomBg!, 0, 0);
       for (const wp of r.papers)
         list.push({
           y: 0,
           fn: () =>
-            drawWallPaper(ctx, wp.rect, wp.post.title, liked.has(`/blog/${wp.post.id}`), t, focused((f) => f.kind === "shelf" && f.post.id === wp.post.id)),
+            drawWallPaper(g, wp.rect, wp.post.title, liked.has(`/blog/${wp.post.id}`), t, focused((f) => f.kind === "shelf" && f.post.id === wp.post.id)),
         });
       // 참여자 lab.ts 의 draw (자유 꾸미기)
       if (r.config.draw) {
-        ctx.save();
+        g.save();
         try {
-          r.config.draw(ctx, r, t);
+          r.config.draw(g, r, t);
         } catch (e) {
           console.warn(`[town] ${r.author?.id}/lab.ts draw 오류`, e);
         }
-        ctx.restore();
+        g.restore();
       }
       for (const f of r.furniture) {
         if (f.type === "rug" || f.type === "window" || f.type === "flaskshelf") continue;
         const isFocus = focused((x) => x.rect === f.rect);
-        list.push({ y: f.rect.y + f.rect.h, fn: () => drawItem(ctx, f, r, { night: phase.night, t, focused: isFocus, memos: f.type === "whiteboard" ? boardMemos : undefined }) });
+        list.push({ y: f.rect.y + f.rect.h, fn: () => drawItem(g, f, r, { night: phase.night, t, focused: isFocus, memos: f.type === "whiteboard" ? boardMemos : undefined }) });
       }
     } else {
-      ctx.drawImage(bg, 0, 0);
-      drawDuck(ctx, world.pond, t);
+      g.drawImage(bg, 0, 0);
+      drawDuck(g, world.pond, t);
       for (const b of world.buildings) {
         const isFocus = focused((f) => f.kind === "building" && f.building === b);
         list.push({
           y: b.rect.y + b.rect.h,
           fn: () =>
             b.kind === "library"
-              ? drawLibrary(ctx, b.rect, phase.night, isFocus)
+              ? drawLibrary(g, b.rect, phase.night, isFocus)
               : b.kind === "exp"
-                ? drawExp(ctx, b.rect, t, phase.night, isFocus)
-                : drawLab(ctx, b.rect, b.color, b.author!.name, phase.night, isFocus),
+                ? drawExp(g, b.rect, t, phase.night, isFocus)
+                : drawLab(g, b.rect, b.color, b.author!.name, phase.night, isFocus),
         });
       }
-      list.push({ y: world.board.y + world.board.h, fn: () => drawBoard(ctx, world.board, focused((f) => f.kind === "board"), data.thisWeek?.paper) });
-      list.push({ y: world.fountain.y + world.fountain.ry * 0.6, fn: () => drawFountain(ctx, world.fountain, t) });
-      for (const b of world.benches) list.push({ y: b.y + b.h, fn: () => drawBench(ctx, b) });
-      world.lamps.forEach((l, i) => list.push({ y: l.y, fn: () => drawLamp(ctx, l.x, l.y, phase.night, BANNERS[i % BANNERS.length]) }));
-      for (const tr of world.trees) list.push({ y: tr.y, fn: () => drawTree(ctx, tr, t) });
-      for (const b of world.bushes) list.push({ y: b.y, fn: () => drawBush(ctx, b) });
-      for (const fe of world.fences) list.push({ y: fe.y + fe.h, fn: () => drawFence(ctx, fe) });
-      list.push({ y: world.sign.y, fn: () => drawSignpost(ctx, world.sign.x, world.sign.y, "🌲 연구의 숲") });
-      for (const n of npcs) list.push({ y: n.y, fn: () => drawPerson(ctx, n.x, n.y, n.look, n.moving, t, n.dir, { seed: n.authorId }) });
+      list.push({ y: world.board.y + world.board.h, fn: () => drawBoard(g, world.board, focused((f) => f.kind === "board"), data.thisWeek?.paper) });
+      list.push({ y: world.fountain.y + world.fountain.ry * 0.6, fn: () => drawFountain(g, world.fountain, t) });
+      for (const b of world.benches) list.push({ y: b.y + b.h, fn: () => drawBench(g, b) });
+      world.lamps.forEach((l, i) => list.push({ y: l.y, fn: () => drawLamp(g, l.x, l.y, phase.night, BANNERS[i % BANNERS.length]) }));
+      for (const tr of world.trees) list.push({ y: tr.y, fn: () => drawTree(g, tr, t) });
+      for (const b of world.bushes) list.push({ y: b.y, fn: () => drawBush(g, b) });
+      for (const fe of world.fences) list.push({ y: fe.y + fe.h, fn: () => drawFence(g, fe) });
+      list.push({ y: world.sign.y, fn: () => drawSignpost(g, world.sign.x, world.sign.y, "🌲 연구의 숲") });
+      for (const n of npcs) list.push({ y: n.y, fn: () => drawPerson(g, n.x, n.y, n.look, n.moving, t, n.dir, { seed: n.authorId }) });
     }
     for (const p of others)
-      list.push({ y: p.sit ? p.ry + 3 : p.ry, fn: () => drawPerson(ctx, p.rx, p.ry, p.look, p.moving, t, p.dir, { sit: p.sit, seed: p.id }) });
+      list.push({ y: p.sit ? p.ry + 3 : p.ry, fn: () => drawPerson(g, p.rx, p.ry, p.look, p.moving, t, p.dir, { sit: p.sit, seed: p.id }) });
     list.push({
       y: sitting ? (sitting.z ?? sitting.y) : player.y,
-      fn: () => drawPerson(ctx, player.x, player.y, me.look, player.moving, t, player.dir, { sit: !!sitting, seed: me.id }),
+      fn: () => drawPerson(g, player.x, player.y, me.look, player.moving, t, player.dir, { sit: !!sitting, seed: me.id }),
     });
     list.sort((a, b) => a.y - b.y).forEach((d) => d.fn());
 
     // 밤/저녁 색
     if (phase.overlay && !room) {
-      ctx.fillStyle = phase.overlay;
-      ctx.fillRect(cx, cy, vw, vh);
+      g.fillStyle = phase.overlay;
+      g.fillRect(ox - 4, oy - 4, vw / z + 8, vh / z + 8);
     }
     if (phase.night && !room) {
-      ctx.globalCompositeOperation = "lighter";
+      g.globalCompositeOperation = "lighter";
       for (const l of world.lamps) {
-        const g = ctx.createRadialGradient(l.x, l.y - 50, 2, l.x, l.y - 50, 90);
-        g.addColorStop(0, "rgba(255,220,140,0.45)");
-        g.addColorStop(1, "rgba(255,220,140,0)");
-        ctx.fillStyle = g;
-        ctx.fillRect(l.x - 90, l.y - 140, 180, 180);
+        const glow = g.createRadialGradient(l.x, l.y - 50, 2, l.x, l.y - 50, 90);
+        glow.addColorStop(0, "rgba(255,220,140,0.45)");
+        glow.addColorStop(1, "rgba(255,220,140,0)");
+        g.fillStyle = glow;
+        g.fillRect(l.x - 90, l.y - 140, 180, 180);
       }
-      ctx.globalCompositeOperation = "source-over";
+      g.globalCompositeOperation = "source-over";
     }
+
+    g.restore();
+
+    // 저해상도 월드를 그대로 확대 → 월드 글자를 선명하게 덧그림
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(low, 0, 0, low.width * PIX * dpr, low.height * PIX * dpr);
+    const up = new DOMMatrix().scale(PIX * dpr, PIX * dpr);
+    for (const q of textQueue) {
+      ctx.setTransform(up.multiply(q.m));
+      ctx.font = q.font;
+      ctx.fillStyle = q.fill;
+      ctx.textAlign = q.align;
+      ctx.textBaseline = q.base;
+      ctx.globalAlpha = q.alpha;
+      ctx.fillText(q.text, q.x, q.y, q.max);
+    }
+    ctx.restore();
+
+    ctx.save();
+    ctx.scale(z, z);
+    ctx.translate(-ox, -oy);
 
     // 이름표·말풍선은 맨 위
     for (const n of room ? [] : npcs) {
@@ -1096,7 +1250,7 @@ export function mountTown(root: HTMLElement): () => void {
 
     if (!room) drawMinimap(cx, cy);
     const icon = room ? (room.kind === "library" ? "📚" : room.kind === "exp" ? "🧪" : "🔬") : "";
-    statusEl.textContent = `${room ? `${icon} ${room.title} · ` : ""}${phase.label} · 접속 ${peers.size + 1}명${presence?.mode === "local" ? " (이 브라우저)" : presence ? " (온라인)" : ""}`;
+    statusEl.textContent = `${room ? `${icon} ${room.title} · ` : ""}${phase.label} · 📄 논문 ${data.posts.length}편 · 접속 ${peers.size + 1}명${presence?.mode === "local" ? " (이 브라우저)" : presence ? " (온라인)" : ""}`;
   };
 
   const drawMinimap = (cx: number, cy: number) => {
@@ -1149,6 +1303,11 @@ export function mountTown(root: HTMLElement): () => void {
     alive = false;
     cancelAnimationFrame(raf);
     clearInterval(heartbeat);
+    clearInterval(liveTimer);
+    clearTimeout(toastTimer);
+    document.removeEventListener("visibilitychange", onVisible);
+    writeBtn?.removeEventListener("click", onWrite);
+    writer?.destroy();
     leave();
     presence?.close();
     ro.disconnect();

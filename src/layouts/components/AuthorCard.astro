@@ -1,26 +1,15 @@
 ---
-import ImageMod from "./ImageMod.astro";
+import AuthorAvatar from "./AuthorAvatar.astro";
 import Social from "./Social.astro";
 
 const { data } = Astro.props;
-const { title, image, social, description } = data.data;
+const { title, social, description } = data.data;
 ---
 
 <div class="h-full px-4 py-6 text-center break-keep">
-  {
-    image && (
-      <a href={`/authors/${data.id}`}>
-        <ImageMod
-          class="mx-auto mb-6 rounded-full"
-          src={image}
-          alt={title}
-          width={120}
-          height={120}
-          format="webp"
-        />
-      </a>
-    )
-  }
+  <a href={`/authors/${data.id}`} class="mx-auto mb-6 block h-[120px] w-[120px]">
+    <AuthorAvatar id={data.id} name={title} class="h-full w-full" />
+  </a>
   <h4 class="mb-3">
     <a href={`/authors/${data.id}`}>{title}</a>
   </h4>

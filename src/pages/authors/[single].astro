@@ -1,6 +1,6 @@
 ---
+import AuthorAvatar from "@/components/AuthorAvatar.astro";
 import BlogCard from "@/components/BlogCard.astro";
-import ImageMod from "@/components/ImageMod.astro";
 import ParticipantTheme from "@/components/ParticipantTheme.astro";
 import Social from "@/components/Social.astro";
 import FeatureSlot from "@/features/FeatureSlot.astro";
@@ -32,18 +32,7 @@ const mine = sortByDate(posts.filter((post) => post.data.author === author.id));
     <div class="container">
       <div class="row justify-center border-b border-border pb-14 dark:border-darkmode-border">
         <div class="text-center lg:col-6">
-          {
-            image && (
-              <ImageMod
-                src={image}
-                class="mx-auto mb-8 rounded-full"
-                height={160}
-                width={160}
-                alt={title}
-                format="webp"
-              />
-            )
-          }
+          <AuthorAvatar id={author.id} name={title} class="mx-auto mb-8 h-40 w-40" />
           <h1 class="h3 mb-2">{title}</h1>
           {description && <p class="mb-6 text-text-light">{description}</p>}
           <div class="content mb-6">

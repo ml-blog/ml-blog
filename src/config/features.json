@@ -46,6 +46,12 @@
   "town": {
     "enable": true,
     "supabase_url": "",
-    "supabase_anon_key": ""
+    "supabase_anon_key": "",
+    "writing": {
+      "enable": true,
+      "repo": "ml-blog/ml-blog",
+      "branch": "main",
+      "auth_url": ""
+    }
   }
 }

@@ -1,4 +1,5 @@
 import { glob } from "astro/loaders";
+import { PRESET_IDS } from "./features/town/avatar";
 import { defineCollection } from "astro:content";
 import { z } from "astro/zod";
 
@@ -87,9 +88,19 @@ const profilesCollection = defineCollection({
     greeting: z.string().optional(),
     // 요즘 읽고 있는 논문/책
     now_reading: z.string().optional(),
-    // 마을 캐릭터 색 (비우면 id 로 정해지는 색)
+    // 마을 캐릭터 (비운 항목은 id 로 정해지는 기본값). 고를 수 있는 값은 src/participants/README.md
     avatar: z
-      .object({ color: hex })
+      .object({
+        // 캐릭터 후보 id (/avatars/<id>.svg 로 볼 수 있다). 아래 항목을 같이 적으면 그 항목만 바꾼다
+        preset: z.enum(PRESET_IDS as [string, ...string[]]),
+        color: hex,
+        hair: z.enum(["short", "side", "bun", "long", "fluffy"]),
+        hair_color: hex,
+        glasses: z.enum(["none", "round", "square", "thin", "sun"]),
+        hat: z.enum(["none", "headphones", "cap", "beanie", "cat", "goggles"]),
+        outfit: z.enum(["labcoat", "hoodie", "sweater", "jacket", "cardigan"]),
+        face: z.enum(["basic", "happy", "focus", "think", "idea", "sleepy"]),
+      })
       .partial()
       .default(() => ({})),
     // 연구실 건물 색

@@ -1,0 +1,29 @@
+---
+// 참여자 프로필 사진: 마을 캐릭터를 그대로 (profile.json 의 avatar)
+import { avatarSvg } from "@/features/town/avatar";
+import { authorLook } from "@/lib/avatar";
+
+interface Props {
+  id: string;
+  name?: string;
+  class?: string;
+}
+const { id, name = id, class: className = "" } = Astro.props;
+const svg = avatarSvg(await authorLook(id), { title: `${name} 캐릭터` });
+---
+
+<span class:list={["author-avatar", className]} set:html={svg} />
+
+<style>
+  .author-avatar {
+    display: inline-block;
+    overflow: hidden;
+    border-radius: 9999px;
+    image-rendering: pixelated;
+    line-height: 0;
+  }
+  .author-avatar :global(svg) {
+    width: 100%;
+    height: 100%;
+  }
+</style>

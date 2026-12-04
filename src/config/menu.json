@@ -19,10 +19,6 @@
       "children": []
     },
     {
-      "name": "Category",
-      "url": "/categories"
-    },
-    {
       "name": "Town",
       "url": "/town"
     }

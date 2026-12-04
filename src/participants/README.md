@@ -11,7 +11,35 @@
 
 이름, 소개, 프로필 사진, 음악 주소, SNS는 `src/content/authors/<id>.md`에 둡니다.
 
+## 마을에서 바로 쓰기 (GitHub 로그인)
+
+Town 위쪽의 **✍️ 글쓰기** 버튼을 누르고 GitHub 로 로그인하면, 파일을 고치지 않고도 마을 안에서 바로 할 수 있습니다.
+
+| 탭 | 저장되는 파일 |
+| --- | --- |
+| 📄 논문 리뷰 | `src/content/blog/<참여자 id>/<글 주소>.md` (새 파일) |
+| 📌 이번 주 논문 | `src/content/homepage/-index.md` 의 `this_week` |
+| 🙋 내 프로필 | `src/content/authors/<GitHub 아이디>.md`, `src/participants/<GitHub 아이디>/profile.json` |
+
+저장하면 저장소 `main` 에 바로 커밋되고, GitHub Actions 가 사이트를 다시 배포합니다(1분쯤). 마을은 배포를 기다리지 않고 바로 새 글·논문 수·게시판을 바꿔 보여 주고, 다른 사람의 마을도 1분 안에 새로고침 없이 따라 바뀝니다(`/town-posts.json` 을 1분마다 확인).
+
+- 글을 올리려면 GitHub 계정이 이 저장소의 **협업자(Collaborator)** 여야 합니다. 저장소 Settings → Collaborators 에서 추가합니다.
+- 처음 프로필을 등록하면 참여자 id 는 GitHub 아이디(소문자)가 되고, 배포 뒤 새로고침하면 마을에 내 연구실이 생깁니다.
+- 이미지를 넣은 글은 `/admin/` (Sveltia CMS) 에서 씁니다.
+
+### 로그인 방법
+
+- **토큰 (지금 바로)**: [토큰 만들기](https://github.com/settings/personal-access-tokens/new) → Repository access 에서 이 저장소만 고르고, Repository permissions 의 **Contents** 를 **Read and write** 로 정해 만든 토큰을 로그인 창에 붙여 넣습니다. 토큰은 그 브라우저에만 저장됩니다.
+- **"GitHub 로 로그인" 버튼 (설정 필요)**: GitHub Pages 는 로그인 처리를 못 하므로 작은 인증 서버가 필요합니다.
+  1. GitHub → Settings → Developer settings → **OAuth Apps** → New OAuth App 을 만듭니다. Homepage URL 은 사이트 주소, Authorization callback URL 은 아래 2번 Worker 주소 + `/callback`.
+  2. [sveltia-cms-auth](https://github.com/sveltia/sveltia-cms-auth) 를 Cloudflare Workers(무료)에 배포하고, 1번의 Client ID·Client Secret 을 Worker 환경 변수 `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` 에, 허용할 사이트 도메인을 `ALLOWED_DOMAINS` 에 넣습니다.
+  3. `src/config/features.json` 의 `town.writing.auth_url` 에 Worker 주소를 적습니다. 같은 주소를 `public/admin/config.yml` 의 `backend.base_url` 에 적으면 `/admin/` 도 같은 버튼으로 로그인합니다.
+
+마을 글쓰기를 끄려면 `features.json` 의 `town.writing.enable` 을 `false` 로 둡니다.
+
 ## 새 참여자 추가
+
+마을의 **🙋 프로필 등록** 탭을 쓰면 아래 과정이 자동으로 됩니다. 직접 하려면:
 
 1. `src/content/authors/<id>.md`를 만듭니다. 기존 파일을 복사하면 됩니다.
 2. `_template` 폴더를 `<id>` 이름으로 복사하고 `profile.json`과 `lab.ts`를 고칩니다.
@@ -23,6 +51,10 @@
 - `greeting`: 마을에서 말을 걸면 하는 인사말
 - `now_reading`: 요즘 읽는 논문
 - `avatar`: 마을 캐릭터 모습. 비운 항목은 id에서 정해지는 기본값이 쓰입니다.
+  - 이 모습이 그대로 **프로필 사진**이 됩니다 (홈, About, 작성자 페이지, 마을 집 카드). 이미지 주소는 `/avatars/<id>.svg`.
+  - `preset`: 미리 만든 캐릭터 중 하나로 시작합니다. 아래 항목을 같이 적으면 그 부분만 바뀝니다.
+    `scholar`(학자) · `hacker`(해커) · `dreamer`(몽상가) · `explorer`(탐험가) · `thinker`(사색가) · `nightowl`(올빼미) · `tinkerer`(발명가) · `cool`(쿨가이) · `sunny`(햇살) · `bookworm`(책벌레) · `kitty`(고양이) · `professor`(교수님) · `musician`(음악가) · `sleepy`(잠꾸러기) · `engineer`(엔지니어) · `rookie`(새내기).
+    후보 그림은 `/avatars/<preset>.svg`에서 볼 수 있고, 마을의 **🙋 프로필 등록** 탭에서 골라도 됩니다.
   - `hair`: `short`(짧은 머리) | `side`(옆가르마) | `bun`(똥머리) | `long`(긴 머리) | `fluffy`(곱슬)
   - `hair_color`: 머리 색 (`#rrggbb`)
   - `glasses`: `none` | `round` | `square` | `thin` | `sun`(선글라스)

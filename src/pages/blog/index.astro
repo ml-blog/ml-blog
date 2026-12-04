@@ -26,7 +26,7 @@ const currentPosts = sortedPosts.slice(0, config.settings.pagination);
   image={postIndex.data.image}
   description={postIndex.data.description}
 >
-  <PageHeader title={postIndex?.data.title} />
+  <PageHeader title={postIndex?.data.title} description={postIndex?.data.description} />
   <section class="section">
     <div class="container">
       <div class="row">

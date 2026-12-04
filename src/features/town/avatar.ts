@@ -30,6 +30,30 @@ export type Look = {
 
 const pick = <T,>(list: readonly T[], n: number) => list[n % list.length];
 
+// 미리 만들어 둔 캐릭터 후보. profile.json 의 avatar.preset 에 id 를 적으면 그 모습이 되고,
+// 다른 항목(hair, color …)을 같이 적으면 그 항목만 바꿔 쓴다.
+type PresetLook = Omit<Look, "hairColor"> & { hairColor: (typeof HAIR_COLORS)[number] };
+export const AVATAR_PRESETS = {
+  scholar: { name: "학자", look: { color: "#4f6fb0", hair: "long", hairColor: "#2a2426", glasses: "round", hat: "none", outfit: "labcoat", face: "basic" } },
+  hacker: { name: "해커", look: { color: "#3a3f4a", hair: "short", hairColor: "#2a2426", glasses: "square", hat: "headphones", outfit: "hoodie", face: "focus" } },
+  dreamer: { name: "몽상가", look: { color: "#e0607e", hair: "fluffy", hairColor: "#e2b86a", glasses: "none", hat: "cat", outfit: "cardigan", face: "happy" } },
+  explorer: { name: "탐험가", look: { color: "#55a07a", hair: "side", hairColor: "#5a3a26", glasses: "none", hat: "cap", outfit: "jacket", face: "idea" } },
+  thinker: { name: "사색가", look: { color: "#8f7bc8", hair: "bun", hairColor: "#2a2426", glasses: "thin", hat: "none", outfit: "sweater", face: "think" } },
+  nightowl: { name: "올빼미", look: { color: "#3a3f4a", hair: "short", hairColor: "#5a3a26", glasses: "round", hat: "beanie", outfit: "hoodie", face: "sleepy" } },
+  tinkerer: { name: "발명가", look: { color: "#e5b93a", hair: "fluffy", hairColor: "#8a5a34", glasses: "none", hat: "goggles", outfit: "labcoat", face: "idea" } },
+  cool: { name: "쿨가이", look: { color: "#3a3f4a", hair: "side", hairColor: "#2a2426", glasses: "sun", hat: "none", outfit: "jacket", face: "basic" } },
+  sunny: { name: "햇살", look: { color: "#e5b93a", hair: "long", hairColor: "#e2b86a", glasses: "none", hat: "cap", outfit: "sweater", face: "happy" } },
+  bookworm: { name: "책벌레", look: { color: "#55a07a", hair: "bun", hairColor: "#5a3a26", glasses: "round", hat: "none", outfit: "cardigan", face: "focus" } },
+  kitty: { name: "고양이", look: { color: "#8f7bc8", hair: "short", hairColor: "#2a2426", glasses: "none", hat: "cat", outfit: "hoodie", face: "happy" } },
+  professor: { name: "교수님", look: { color: "#4f6fb0", hair: "side", hairColor: "#8a5a34", glasses: "thin", hat: "none", outfit: "labcoat", face: "think" } },
+  musician: { name: "음악가", look: { color: "#e0607e", hair: "long", hairColor: "#2a2426", glasses: "none", hat: "headphones", outfit: "jacket", face: "happy" } },
+  sleepy: { name: "잠꾸러기", look: { color: "#4f6fb0", hair: "fluffy", hairColor: "#2a2426", glasses: "none", hat: "beanie", outfit: "sweater", face: "sleepy" } },
+  engineer: { name: "엔지니어", look: { color: "#e5b93a", hair: "short", hairColor: "#8a5a34", glasses: "square", hat: "goggles", outfit: "jacket", face: "focus" } },
+  rookie: { name: "새내기", look: { color: "#55a07a", hair: "bun", hairColor: "#e2b86a", glasses: "none", hat: "none", outfit: "hoodie", face: "idea" } },
+} as const satisfies Record<string, { name: string; look: PresetLook }>;
+export type AvatarPreset = keyof typeof AVATAR_PRESETS;
+export const PRESET_IDS = Object.keys(AVATAR_PRESETS) as AvatarPreset[];
+
 export const lookFromSeed = (seed: string): Look => {
   const h = hash(seed);
   return {
@@ -47,6 +71,8 @@ export const randomLook = (): Look => lookFromSeed(String(Math.random()));
 // 저장돼 있던(또는 다른 사람이 보낸) 값 중 올바른 것만 쓰고, 나머지는 fallback
 export function cleanLook(raw: unknown, fallback: Look): Look {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  // avatar.preset 이 있으면 그 후보가 기본 모습
+  if (typeof r.preset === "string" && r.preset in AVATAR_PRESETS) fallback = { ...AVATAR_PRESETS[r.preset as AvatarPreset].look };
   const hex = (v: unknown) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : undefined);
   const one = <T extends string>(v: unknown, list: readonly T[]) => (list.includes(v as T) ? (v as T) : undefined);
   return {
@@ -454,6 +480,39 @@ function paint(look: Look, pose: Pose): (string | null)[][] {
     }
   return out;
 }
+
+// 프로필 사진용 SVG: 마을 캐릭터와 똑같은 픽셀을 그대로 옮긴다 (빌드 때·브라우저 어디서나)
+// crop: bust = 머리~어깨(정사각형), full = 전신
+const mixWhite = (hex: string, k: number) => {
+  const n = parseInt(hex.slice(1), 16);
+  const f = (c: number) => Math.round(c + (255 - c) * k);
+  return "#" + [f(n >> 16), f((n >> 8) & 255), f(n & 255)].map((v) => v.toString(16).padStart(2, "0")).join("");
+};
+export function avatarSvg(look: Look, opts: { crop?: "bust" | "full"; background?: boolean; title?: string } = {}) {
+  const g = paint(look, { frame: 0, sit: false, eye: 0 });
+  const crop = opts.crop ?? "bust";
+  const rows = crop === "bust" ? GW : GH; // 머리~어깨를 정사각형으로
+  const out: string[] = [];
+  if (opts.background !== false) out.push(`<rect width="${GW}" height="${rows}" fill="${mixWhite(look.color, 0.82)}"/>`);
+  for (let y = 0; y < rows; y++) {
+    let x = 0;
+    while (x < GW) {
+      const c = g[y]?.[x];
+      if (!c) {
+        x++;
+        continue;
+      }
+      let x2 = x + 1;
+      while (x2 < GW && g[y][x2] === c) x2++;
+      out.push(`<rect x="${x}" y="${y}" width="${x2 - x}" height="1" fill="${c}"/>`);
+      x = x2;
+    }
+  }
+  const title = opts.title ? `<title>${opts.title.replace(/[<&>]/g, "")}</title>` : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${GW} ${rows}" shape-rendering="crispEdges" role="img">${title}${out.join("")}</svg>`;
+}
+export const avatarDataUrl = (look: Look, opts: Parameters<typeof avatarSvg>[1] = {}) =>
+  `data:image/svg+xml;charset=utf-8,${encodeURIComponent(avatarSvg(look, opts))}`;
 
 const cache = new Map<string, HTMLCanvasElement>();
 function sprite(look: Look, pose: Pose) {

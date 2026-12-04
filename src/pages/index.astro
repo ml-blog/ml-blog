@@ -1,4 +1,5 @@
 ---
+import AuthorAvatar from "@/components/AuthorAvatar.astro";
 import ImageMod from "@/components/ImageMod.astro";
 import PostHeatmap from "@/components/PostHeatmap.astro";
 import Base from "@/layouts/Base.astro";
@@ -35,14 +36,14 @@ const authorMap = await getAuthorMap();
         {
           banner.image && (
             <div class="lg:col-6">
-              <ImageMod src={banner.image} height={511} width={1050} alt="" format="webp" class="mx-auto w-4/5" />
+              <ImageMod src={banner.image} height={521} width={1064} alt="" format="webp" class="mx-auto w-4/5" />
             </div>
           )
         }
       </div>
       {
         this_week?.paper && (
-          <div class="mt-10 flex flex-col gap-1 rounded-lg bg-light px-5 py-3 text-sm md:mt-12 md:flex-row md:items-center md:gap-4 dark:bg-darkmode-light">
+          <div class="mt-8 flex flex-col gap-1 rounded-lg bg-light px-5 py-3 text-sm md:mt-10 md:flex-row md:items-center md:gap-4 dark:bg-darkmode-light">
             <span class="inline-flex shrink-0 items-center gap-2 font-semibold text-text-dark dark:text-darkmode-text-dark">
               <FaBookOpen className="h-4 w-4" />
               이번 주 함께 읽는 논문
@@ -87,16 +88,7 @@ const authorMap = await getAuthorMap();
           authors.map((a) => (
             <li>
               <a href={`/authors/${a.id}`} class="group block w-28">
-                {a.data.image && (
-                  <ImageMod
-                    src={a.data.image}
-                    width={112}
-                    height={112}
-                    alt={a.data.title}
-                    format="webp"
-                    class="mx-auto mb-3 rounded-full transition group-hover:scale-105"
-                  />
-                )}
+                <AuthorAvatar id={a.id} name={a.data.title} class="mx-auto mb-3 h-28 w-28 transition group-hover:scale-105" />
                 <span class="font-semibold text-text-dark dark:text-darkmode-text-dark">{a.data.title}</span>
               </a>
             </li>
