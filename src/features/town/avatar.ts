@@ -3,11 +3,13 @@
 import { hash } from "./world";
 
 export const HAIRS = ["short", "side", "bun", "long", "fluffy"] as const;
+// 머리 색: 검정 #2a2426 · 갈색 #5a3a26 · 밝은 갈색 #8a5a34 · 금발 #e2b86a
 export const HAIR_COLORS = ["#2a2426", "#5a3a26", "#8a5a34", "#e2b86a"] as const;
 export const GLASSES = ["none", "round", "square", "thin", "sun"] as const;
 export const HATS = ["none", "headphones", "cap", "beanie", "cat", "goggles"] as const;
 export const OUTFITS = ["labcoat", "hoodie", "sweater", "jacket", "cardigan"] as const;
 export const FACES = ["basic", "happy", "focus", "think", "idea", "sleepy"] as const;
+// 의상 색: 파랑 #4f6fb0 · 초록 #55a07a · 노랑 #e5b93a · 분홍 #e0607e · 보라 #8f7bc8 · 먹색 #3a3f4a
 export const COLORS = ["#4f6fb0", "#55a07a", "#e5b93a", "#e0607e", "#8f7bc8", "#3a3f4a"];
 
 export const LABELS = {

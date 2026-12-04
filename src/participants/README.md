@@ -56,12 +56,13 @@ Town 위쪽의 **✍️ 글쓰기** 버튼을 누르고 GitHub 로 로그인하�
     `scholar`(학자) · `hacker`(해커) · `dreamer`(몽상가) · `explorer`(탐험가) · `thinker`(사색가) · `nightowl`(올빼미) · `tinkerer`(발명가) · `cool`(쿨가이) · `sunny`(햇살) · `bookworm`(책벌레) · `kitty`(고양이) · `professor`(교수님) · `musician`(음악가) · `sleepy`(잠꾸러기) · `engineer`(엔지니어) · `rookie`(새내기).
     후보 그림은 `/avatars/<preset>.svg`에서 볼 수 있고, 마을의 **🙋 프로필 등록** 탭에서 골라도 됩니다.
   - `hair`: `short`(짧은 머리) | `side`(옆가르마) | `bun`(똥머리) | `long`(긴 머리) | `fluffy`(곱슬)
-  - `hair_color`: 머리 색 (`#rrggbb`)
+  - `hair_color`: 머리 색 (`#rrggbb`). 마을 편집기 색: 검정 `#2a2426` · 갈색 `#5a3a26` · 밝은 갈색 `#8a5a34` · 금발 `#e2b86a`
   - `glasses`: `none` | `round` | `square` | `thin` | `sun`(선글라스)
   - `hat`: `none` | `headphones` | `cap` | `beanie` | `cat`(고양이 귀) | `goggles`
   - `outfit`: `labcoat`(실험복) | `hoodie` | `sweater` | `jacket` | `cardigan`
   - `face`: `basic`(기본) | `happy`(신남) | `focus`(집중) | `think`(고민) | `idea`(깨달음) | `sleepy`(졸림)
-  - `color`: 의상 색 (`#rrggbb`). 실험복이면 안에 입은 옷 색
+  - `color`: 의상 색 (`#rrggbb`). 실험복이면 안에 입은 옷 색. 마을 편집기 색: 파랑 `#4f6fb0` · 초록 `#55a07a` · 노랑 `#e5b93a` · 분홍 `#e0607e` · 보라 `#8f7bc8` · 먹색 `#3a3f4a`
+  - 색은 위 목록이 아니어도 `#rrggbb` 형식이면 무엇이든 됩니다.
 - `lab.color`: 내 연구실 건물 색 (`#rrggbb`). 연구실에 들어가면 내가 쓴 글이 벽에 붙어 있어요.
 
 VS Code에서 열면 첫 줄의 `$schema` 덕분에 항목 자동완성과 검사가 됩니다. 이 기능은 `pnpm dev`를 한 번 실행한 뒤부터 동작합니다.

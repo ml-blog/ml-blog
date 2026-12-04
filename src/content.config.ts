@@ -93,9 +93,11 @@ const profilesCollection = defineCollection({
       .object({
         // 캐릭터 후보 id (/avatars/<id>.svg 로 볼 수 있다). 아래 항목을 같이 적으면 그 항목만 바꾼다
         preset: z.enum(PRESET_IDS as [string, ...string[]]),
-        color: hex,
+        // 의상 색. 마을 편집기 색: 파랑 #4f6fb0 · 초록 #55a07a · 노랑 #e5b93a · 분홍 #e0607e · 보라 #8f7bc8 · 먹색 #3a3f4a
+        color: hex.describe("의상 색 (#rrggbb). 마을 편집기 색: 파랑 #4f6fb0, 초록 #55a07a, 노랑 #e5b93a, 분홍 #e0607e, 보라 #8f7bc8, 먹색 #3a3f4a. 다른 색도 됩니다"),
         hair: z.enum(["short", "side", "bun", "long", "fluffy"]),
-        hair_color: hex,
+        // 머리 색. 마을 편집기 색: 검정 #2a2426 · 갈색 #5a3a26 · 밝은 갈색 #8a5a34 · 금발 #e2b86a
+        hair_color: hex.describe("머리 색 (#rrggbb). 마을 편집기 색: 검정 #2a2426, 갈색 #5a3a26, 밝은 갈색 #8a5a34, 금발 #e2b86a. 다른 색도 됩니다"),
         glasses: z.enum(["none", "round", "square", "thin", "sun"]),
         hat: z.enum(["none", "headphones", "cap", "beanie", "cat", "goggles"]),
         outfit: z.enum(["labcoat", "hoodie", "sweater", "jacket", "cardigan"]),
@@ -105,7 +107,7 @@ const profilesCollection = defineCollection({
       .default(() => ({})),
     // 연구실 건물 색
     lab: z
-      .object({ color: hex })
+      .object({ color: hex.describe("연구실 건물 색 (#rrggbb). 아무 색이나 됩니다") })
       .partial()
       .default(() => ({})),
   }),
