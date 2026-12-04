@@ -3,7 +3,7 @@ name: Deploy Astro site to GitHub Pages
 on:
   # Runs on pushes targeting the default branch
   push:
-    branches: [$default-branch]
+    branches: [main]
 
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
@@ -49,6 +49,9 @@ jobs:
       - name: Build with Astro
         run: pnpm run build
         working-directory: ${{ env.BUILD_PATH }}
+        env:
+          # https://ml-blog.github.io/ml-blog/ 하위 경로에 배포
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:

@@ -60,7 +60,8 @@ const fontsConfig = Object.entries(theme.fonts.font_family)
 // https://astro.build/config
 export default defineConfig({
   site: config.site.base_url ? config.site.base_url : "http://examplesite.com",
-  base: config.site.base_path ? config.site.base_path : "/",
+  // 배포 워크플로가 BASE_PATH(예: /ml-blog)를 넘기면 그 하위 경로로 빌드한다
+  base: process.env.BASE_PATH || config.site.base_path || "/",
   trailingSlash: config.site.trailing_slash ? "always" : "never",
   image: { service: sharp() },
   // 개발 서버 화면 아래 Astro 툴바 끄기
