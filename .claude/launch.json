@@ -12,6 +12,18 @@
         "4321"
       ],
       "port": 4321
+    },
+    {
+      "name": "blog-preview",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--dir",
+        "/Users/publicai/Documents/private/ml-blog",
+        "preview",
+        "--port",
+        "4330"
+      ],
+      "port": 4330
     }
   ]
 }

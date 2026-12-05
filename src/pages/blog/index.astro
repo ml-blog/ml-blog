@@ -6,7 +6,6 @@ import Base from "@/layouts/Base.astro";
 import { getListPage, getSinglePage } from "@/lib/contentParser.astro";
 import { sortByDate } from "@/lib/utils/sortFunctions";
 import PageHeader from "@/partials/PageHeader.astro";
-import PaperWriter from "@/components/PaperWriter.astro";
 
 const BLOG_FOLDER = "blog";
 
@@ -30,7 +29,6 @@ const currentPosts = sortedPosts.slice(0, config.settings.pagination);
   <PageHeader title={postIndex?.data.title} description={postIndex?.data.description} />
   <section class="section">
     <div class="container">
-      <PaperWriter />
       <div class="row">
         <!-- blog posts -->
         <div class="col-12">

@@ -1,559 +1,243 @@
-// 마을 캐릭터: 2등신 픽셀 아바타.
-// 헤어·헤어색·안경·모자/액세서리·의상·의상색을 고를 수 있다.
+import presetList from "../../avatars/avatars.json";
+// 아바타 = 그림 후보 하나(preset) + 동그란 배경색(bg). 옷·머리 꾸미기는 없다.
+// 후보 그림: src/avatars/<id>.png + avatars.json → python3 scripts/avatarSheet.py --all
+//   public/avatars/presets/<id>.png  프로필 사진 (128칸 픽셀, 투명)
+//   public/avatars/sprites/<id>.png  마을에서 걷는 상반신 (104칸 격자)
+// 참여자가 직접 만든 그림(--person <id>)은 public/avatars/people/<id>.png · <id>-walk.png
 import { hash } from "./world";
 
-// 마을의 내 캐릭터가 저장되는 곳 (Papers 글쓰기에서 프로필 사진을 고르면 여기도 바꾼다)
+// 마을의 내 이름·캐릭터를 저장하는 localStorage 키 (글쓰기 화면의 프로필 사진과 같이 쓴다)
 export const TOWN_ME_KEY = "ml-blog-town-me";
 
-export const HAIRS = ["short", "side", "bun", "long", "fluffy"] as const;
-// 머리 색: 검정 #2a2426 · 갈색 #5a3a26 · 밝은 갈색 #8a5a34 · 금발 #e2b86a
-export const HAIR_COLORS = ["#2a2426", "#5a3a26", "#8a5a34", "#e2b86a"] as const;
-export const GLASSES = ["none", "round", "square", "thin", "sun"] as const;
-export const HATS = ["none", "headphones", "cap", "beanie", "cat", "goggles"] as const;
-export const OUTFITS = ["labcoat", "hoodie", "sweater", "jacket", "cardigan"] as const;
-export const FACES = ["basic", "happy", "focus", "think", "idea", "sleepy"] as const;
-// 의상 색: 파랑 #4f6fb0 · 초록 #55a07a · 노랑 #e5b93a · 분홍 #e0607e · 보라 #8f7bc8 · 먹색 #3a3f4a
-export const COLORS = ["#4f6fb0", "#55a07a", "#e5b93a", "#e0607e", "#8f7bc8", "#3a3f4a"];
-
-export const LABELS = {
-  hair: { short: "짧은 머리", side: "옆가르마", bun: "똥머리", long: "긴 머리", fluffy: "곱슬" },
-  glasses: { none: "없음", round: "동그란 안경", square: "네모 안경", thin: "얇은 안경", sun: "선글라스" },
-  hat: { none: "없음", headphones: "헤드폰", cap: "모자", beanie: "비니", cat: "고양이 귀", goggles: "고글" },
-  outfit: { labcoat: "실험복", hoodie: "후드티", sweater: "스웨터", jacket: "재킷", cardigan: "가디건" },
-  face: { basic: "기본", happy: "신남!", focus: "집중!", think: "고민…", idea: "깨달음!", sleepy: "졸림…" },
-} as const;
-
+export type AvatarPreset = string;
 export type Look = {
-  color: string; // 의상 색
-  hair: (typeof HAIRS)[number];
-  hairColor: string;
-  glasses: (typeof GLASSES)[number];
-  hat: (typeof HATS)[number];
-  outfit: (typeof OUTFITS)[number];
-  face: (typeof FACES)[number];
+  // 그림 캐릭터 후보 id
+  preset: AvatarPreset;
+  // 참여자가 직접 만든 그림 (참여자 id). preset 보다 먼저 쓴다
+  own?: string;
+  // 그림 뒤 동그란 배경색 (#rrggbb). 없으면 후보마다 정해 둔 색
+  bg?: string;
 };
 
-const pick = <T,>(list: readonly T[], n: number) => list[n % list.length];
-
-// 미리 만들어 둔 캐릭터 후보. profile.json 의 avatar.preset 에 id 를 적으면 그 모습이 되고,
-// 다른 항목(hair, color …)을 같이 적으면 그 항목만 바꿔 쓴다.
-type PresetLook = Omit<Look, "hairColor"> & { hairColor: (typeof HAIR_COLORS)[number] };
-export const AVATAR_PRESETS = {
-  scholar: { name: "학자", look: { color: "#4f6fb0", hair: "long", hairColor: "#2a2426", glasses: "round", hat: "none", outfit: "labcoat", face: "basic" } },
-  hacker: { name: "해커", look: { color: "#3a3f4a", hair: "short", hairColor: "#2a2426", glasses: "square", hat: "headphones", outfit: "hoodie", face: "focus" } },
-  dreamer: { name: "몽상가", look: { color: "#e0607e", hair: "fluffy", hairColor: "#e2b86a", glasses: "none", hat: "cat", outfit: "cardigan", face: "happy" } },
-  explorer: { name: "탐험가", look: { color: "#55a07a", hair: "side", hairColor: "#5a3a26", glasses: "none", hat: "cap", outfit: "jacket", face: "idea" } },
-  thinker: { name: "사색가", look: { color: "#8f7bc8", hair: "bun", hairColor: "#2a2426", glasses: "thin", hat: "none", outfit: "sweater", face: "think" } },
-  nightowl: { name: "올빼미", look: { color: "#3a3f4a", hair: "short", hairColor: "#5a3a26", glasses: "round", hat: "beanie", outfit: "hoodie", face: "sleepy" } },
-  tinkerer: { name: "발명가", look: { color: "#e5b93a", hair: "fluffy", hairColor: "#8a5a34", glasses: "none", hat: "goggles", outfit: "labcoat", face: "idea" } },
-  cool: { name: "쿨가이", look: { color: "#3a3f4a", hair: "side", hairColor: "#2a2426", glasses: "sun", hat: "none", outfit: "jacket", face: "basic" } },
-  sunny: { name: "햇살", look: { color: "#e5b93a", hair: "long", hairColor: "#e2b86a", glasses: "none", hat: "cap", outfit: "sweater", face: "happy" } },
-  bookworm: { name: "책벌레", look: { color: "#55a07a", hair: "bun", hairColor: "#5a3a26", glasses: "round", hat: "none", outfit: "cardigan", face: "focus" } },
-  kitty: { name: "고양이", look: { color: "#8f7bc8", hair: "short", hairColor: "#2a2426", glasses: "none", hat: "cat", outfit: "hoodie", face: "happy" } },
-  professor: { name: "교수님", look: { color: "#4f6fb0", hair: "side", hairColor: "#8a5a34", glasses: "thin", hat: "none", outfit: "labcoat", face: "think" } },
-  musician: { name: "음악가", look: { color: "#e0607e", hair: "long", hairColor: "#2a2426", glasses: "none", hat: "headphones", outfit: "jacket", face: "happy" } },
-  sleepy: { name: "잠꾸러기", look: { color: "#4f6fb0", hair: "fluffy", hairColor: "#2a2426", glasses: "none", hat: "beanie", outfit: "sweater", face: "sleepy" } },
-  engineer: { name: "엔지니어", look: { color: "#e5b93a", hair: "short", hairColor: "#8a5a34", glasses: "square", hat: "goggles", outfit: "jacket", face: "focus" } },
-  rookie: { name: "새내기", look: { color: "#55a07a", hair: "bun", hairColor: "#e2b86a", glasses: "none", hat: "none", outfit: "hoodie", face: "idea" } },
-} as const satisfies Record<string, { name: string; look: PresetLook }>;
-export type AvatarPreset = keyof typeof AVATAR_PRESETS;
-export const PRESET_IDS = Object.keys(AVATAR_PRESETS) as AvatarPreset[];
-
-export const lookFromSeed = (seed: string): Look => {
-  const h = hash(seed);
-  return {
-    color: pick(COLORS, h),
-    hair: pick(HAIRS, h >>> 4),
-    hairColor: HAIR_COLORS[0], // 기본은 검정 머리
-    glasses: "none",
-    hat: "none",
-    outfit: pick(OUTFITS, h >>> 21),
-    face: "basic",
-  };
+const avatarList = presetList as {
+  backgrounds: { id: string; name: string; color: string }[];
+  avatars: { id: string; name?: string; paws?: string; bg?: string }[];
 };
-export const randomLook = (): Look => lookFromSeed(String(Math.random()));
+// 배경색 후보: profile.json 의 avatar.background 에 id(예: "mint") 나 "#rrggbb" 를 적는다
+export const BACKGROUNDS = avatarList.backgrounds;
+export const DEFAULT_BG = BACKGROUNDS[0]?.color ?? "#ececef";
+// 배경 id 나 #rrggbb → #rrggbb (모르는 값이면 undefined)
+export const bgColor = (v: unknown) =>
+  typeof v !== "string"
+    ? undefined
+    : /^#[0-9a-f]{6}$/i.test(v)
+      ? v.toLowerCase()
+      : BACKGROUNDS.find((b) => b.id === v)?.color;
+export const AVATAR_PRESETS: Record<string, { name: string; paws?: string; bg: string }> = Object.fromEntries(
+  avatarList.avatars.map((p) => [p.id, { name: p.name || p.id, bg: bgColor(p.bg) ?? DEFAULT_BG, ...(p.paws ? { paws: p.paws } : {}) }]),
+);
+export const PRESET_IDS: AvatarPreset[] = Object.keys(AVATAR_PRESETS);
+const isPreset = (v: unknown): v is AvatarPreset => typeof v === "string" && Object.hasOwn(AVATAR_PRESETS, v);
 
-// 저장돼 있던(또는 다른 사람이 보낸) 값 중 올바른 것만 쓰고, 나머지는 fallback
+export const presetLook = (id: AvatarPreset): Look => ({ preset: id, bg: AVATAR_PRESETS[id]?.bg });
+// 같은 seed 면 늘 같은 후보 (손님·프로필을 안 정한 참여자)
+export const presetFromSeed = (seed: string): Look => presetLook(PRESET_IDS[hash(seed) % PRESET_IDS.length]);
+export const randomLook = (): Look => presetFromSeed(String(Math.random()));
+
+// 저장돼 있던(또는 다른 사람이 보낸) 값 중 올바른 것만 쓰고, 후보가 없으면 fallback
 export function cleanLook(raw: unknown, fallback: Look): Look {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  // avatar.preset 이 있으면 그 후보가 기본 모습
-  if (typeof r.preset === "string" && r.preset in AVATAR_PRESETS) fallback = { ...AVATAR_PRESETS[r.preset as AvatarPreset].look };
-  const hex = (v: unknown) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : undefined);
-  const one = <T extends string>(v: unknown, list: readonly T[]) => (list.includes(v as T) ? (v as T) : undefined);
-  return {
-    color: hex(r.color) ?? fallback.color,
-    hair: one(r.hair, HAIRS) ?? fallback.hair,
-    hairColor: hex(r.hairColor ?? r.hair_color) ?? fallback.hairColor,
-    glasses: one(r.glasses, GLASSES) ?? fallback.glasses,
-    hat: one(r.hat, HATS) ?? fallback.hat,
-    outfit: one(r.outfit, OUTFITS) ?? fallback.outfit,
-    face: one(r.face, FACES) ?? fallback.face,
-  };
+  const base = isPreset(r.preset) ? presetLook(r.preset) : fallback;
+  const bg = bgColor(r.background ?? r.bg);
+  const own = typeof r.own === "string" && /^[a-z0-9][a-z0-9-]*$/.test(r.own) ? r.own : undefined;
+  return { ...base, ...(bg ? { bg } : {}), ...(own ? { own } : {}) };
 }
+
+// profile.json 의 avatar → 모습. preset 을 안 적었으면 id 로 정해지는 후보
+export const profileLook = (raw: unknown, id: string): Look => cleanLook(raw, presetFromSeed(id));
+
+// 프로필 사진·걷는 그림 주소 (직접 만든 그림 → 후보 그림 순)와 사진 뒤 배경색
+export const presetPhotoUrl = (id: AvatarPreset) => `/avatars/presets/${id}.png`;
+export const pictureOf = (look: Look) =>
+  look.own
+    ? { photo: `/avatars/people/${look.own}.png`, walk: `/avatars/people/${look.own}-walk.png`, bg: look.bg ?? DEFAULT_BG }
+    : { photo: presetPhotoUrl(look.preset), walk: `/avatars/sprites/${look.preset}.png`, bg: look.bg ?? AVATAR_PRESETS[look.preset]?.bg ?? DEFAULT_BG };
 
 export function shade(hex: string, amt: number) {
   const n = parseInt(hex.slice(1), 16);
   const f = (c: number) => Math.max(0, Math.min(255, Math.round(c + amt * 255)));
   return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
 }
-const hexShade = (hex: string, amt: number) => {
-  const n = parseInt(hex.slice(1), 16);
-  const f = (c: number) => Math.max(0, Math.min(255, Math.round(c + amt * 255)));
-  return "#" + [f(n >> 16), f((n >> 8) & 255), f(n & 255)].map((v) => v.toString(16).padStart(2, "0")).join("");
-};
 
-// ---------- 픽셀 스프라이트 ----------
-// 26×32 칸 그림을 글자 지도로 그린다. 바깥 외곽선은 자동으로 두른다.
-const MW = 26;
-const MH = 32;
-const GW = MW + 2;
-const GH = MH + 2;
-const P = 2; // 픽셀 하나 = 2px
-const OL = "#33251f";
-const SKIN = "#f7d6bb";
-const SKIN_SH = "#e9b99a";
+// ---------- 마을에서 걷는 그림 캐릭터 ----------
+const P = 2; // 마을 픽셀 하나 = 2px (다리·그림자)
+const WALK_CELL = 0.5; // 걷는 그림 한 칸 = 월드 0.5 (화면 1px, 고해상도 화면 2px). 원래 해상도 층에 그려 흐려지지 않는다
 
-// 머리카락 (h 기본, d 어두운, l 밝은)
-const HAIR_MAP: Record<Look["hair"], string[]> = {
-  short: [
-    "........d...dd...d........",
-    "......ddhd.dhhd.dhdd......",
-    ".....dhhhhdhhhhdhhhhd.....",
-    "....dhhhhhhhllhhhhhhhd....",
-    "...dhhhhhhllhhhhhhhhhhd...",
-    "...dhhhhhlhhhhhhhhhhhhd...",
-    "..dhhhhhhhhhhhhhhhhhhhhd..",
-    "..dhhhhhhhhhhhhhhhhhhhhd..",
-    "..dhhhhdhhhhhdhhhhdhhhhd..",
-    "..dhhhd.dhhhd.dhhd.dhhhd..",
-    "..dhhd...dhd...dd...dhhd..",
-    "...dhd..............dhd...",
-    "...dd................dd...",
-  ],
-  side: [
-    "..........................",
-    ".......dddddddddddd.......",
-    ".....ddhhhhhhhhhhhhdd.....",
-    "....dhhhhhhhhhhhhhhhhd....",
-    "...dhhhllllhhhhhhhhhhhd...",
-    "...dhhllhhhhhhhhhhhhhhd...",
-    "..dhhhhhhhhhhhhhhhhhhhhd..",
-    "..dhhhhhhhhhhhhhhhhhhhhd..",
-    "..dhhhhhhhhhhhhhhhhhhhhd..",
-    "..dhhhhhhhhhhhhhd.dhhhhd..",
-    "..dhhhhhhhhd.......dhhhd..",
-    "...dhhhd............dhd...",
-    "...dhd...............d....",
-  ],
-  bun: [
-    "..........dddddd..........",
-    ".........dhhllhhd.........",
-    ".........dhhhhhhd.........",
-    ".......dddhhhhhhddd.......",
-    ".....ddhhhhhhhhhhhhdd.....",
-    "....dhhhhllhhhhhhhhhhd....",
-    "...dhhhhlhhhhhhhhhhhhhd...",
-    "..dhhhhhhhhhhhhhhhhhhhhd..",
-    "..dhhhhhhhhhhhhhhhhhhhhd..",
-    "..dhhhhhhhhhdhhhhhhhhhhd..",
-    "..dhhhd..dhd..dhd..dhhhd..",
-    "..dhhd..............dhhd..",
-    "..dhd................dhd..",
-    "...d..................d...",
-  ],
-  long: [
-    "..........................",
-    ".......dddddddddddd.......",
-    ".....ddhhhhhhhhhhhhdd.....",
-    "....dhhhhhhllhhhhhhhhd....",
-    "...dhhhhhllhhhhhhhhhhhd...",
-    "...dhhhhlhhhhhhhhhhhhhd...",
-    "..dhhhhhhhhhhhhhhhhhhhhd..",
-    "..dhhhhhhhhhhhhhhhhhhhhd..",
-    "..dhhhhhhhhhhdhhhhhhhhhd..",
-    "..dhhhhhhhhhd.dhhhhhhhhd..",
-    "..dhhhhd.dhd...dhd.dhhhd..",
-    "..dhhhd..............dhhd.",
-    "..dhhd................dhd.",
-    "..dhhd................dhd.",
-    "..dhhd................dhd.",
-    "..dhhd................dhd.",
-  ],
-  fluffy: [
-    "......d.dd.dddd.dd.d......",
-    "....ddhdhhdhhhhdhhdhdd....",
-    "...dhhhhhhhhhhhhhhhhhhd...",
-    "..dhhhhlhhhhhllhhhhhhhhd..",
-    ".dhhhhllhhhhhhhhhhhhhhhhd.",
-    ".dhhhhhhhhhhhhhhhhhhhhhhd.",
-    "dhhhhhhhhhhhhhhhhhhhhhhhhd",
-    "dhhhdhhhhhhhhhhhhhhhhdhhhd",
-    ".dhhhhdhhhdhhhhdhhhdhhhhd.",
-    ".dhhhd.dhd.dhhd.dhd.dhhhd.",
-    "..dhd...d...dd...d...dhd..",
-    "..dhd................dhd..",
-    "...d..................d...",
-  ],
-};
-
-// 얼굴 (k 피부, K 그늘) — 6~17줄
-const FACE = [
-  "......kkkkkkkkkkkkkk......",
-  ".....kkkkkkkkkkkkkkkk.....",
-  ".....kkkkkkkkkkkkkkkk.....",
-  ".....kkkkkkkkkkkkkkkk.....",
-  ".....kkkkkkkkkkkkkkkk.....",
-  "....kkkkkkkkkkkkkkkkkk....",
-  "....kkkkkkkkkkkkkkkkkK....",
-  "....kkkkkkkkkkkkkkkkkK....",
-  ".....kkkkkkkkkkkkkkkK.....",
-  ".....kkkkkkkkkkkkkkkK.....",
-  "......kkkkkkkkkkkkkK......",
-  "..........KKKKKK..........",
-];
-
-// 옷 (18~26줄). b 기본색, B 그늘, l 밝은, w 흰색, W 흰 그늘, i 안에 입은 옷, c 크림, k 손
-const OUTFIT_MAP: Record<Look["outfit"], string[]> = {
-  labcoat: [
-    "......wwwwwIiiIwwwwW......",
-    ".....wwwwwWiiiiWwwwwW.....",
-    "....wwWwwwWiiiiWwwwWwW....",
-    "....wwWwwwwWiiWwwwwWwW....",
-    "....wwWwwwwwiiwwwwwWwW....",
-    "....wwWwWWwwiiwwWWwWwW....",
-    "....kkWwwwwwiiwwwwwWkk....",
-    "......wwwwwwiiwwwwwW......",
-    "......WWWWWW..WWWWWW......",
-  ],
-  hoodie: [
-    "......bbBBBBBBBBBBbB......",
-    ".....bbbbbbwbbwbbbbbB.....",
-    "....bbBbbbbwbbwbbbbBbB....",
-    "....bbBbbbbbbbbbbbbBbB....",
-    "....bbBbbBBBBBBBBbbBbB....",
-    "....bbBbbBbbbbbbBbbBbB....",
-    "....kkBbbBBBBBBBBbbBkk....",
-    "......bbbbbbbbbbbbbB......",
-    "......BBBBBBBBBBBBBB......",
-  ],
-  sweater: [
-    "......bbbbBBBBBBbbbB......",
-    ".....bbbbbbBBBBbbbbbB.....",
-    "....bbBbbbbbllbbbbbBbB....",
-    "....bbBbbbbllllbbbbBbB....",
-    "....bbBbbbbbllbbbbbBbB....",
-    "....bbBbbbbllllbbbbBbB....",
-    "....kkBbbbbbllbbbbbBkk....",
-    "......bbbbbbbbbbbbbB......",
-    "......BBBBBBBBBBBBBB......",
-  ],
-  jacket: [
-    "......bbbbbwwwwbbbbB......",
-    ".....bbbbbBwwwwBbbbbB.....",
-    "....bbBbbbBwwwwBbbbBbB....",
-    "....bbBbbbBwwwwBbbbBbB....",
-    "....bbBbbbBwwwwBbbbBbB....",
-    "....bbBBBbBwwwwBbBBBbB....",
-    "....kkBbbbBwwwwBbbbBkk....",
-    "......bbbbBwwwwBbbbB......",
-    "......BBBBBwwwwBBBBB......",
-  ],
-  cardigan: [
-    "......bbbbbccccbbbbB......",
-    ".....bbbbbBccccBbbbbB.....",
-    "....bbBbbbwccccBbbbBbB....",
-    "....bbBbbbBccccBbbbBbB....",
-    "....bbBbbbBccccBbbbBbB....",
-    "....bbBbbbwccccBbbbBbB....",
-    "....kkBbbbBccccBbbbBkk....",
-    "......bbbbBccccBbbbB......",
-    "......BBBBBBBBBBBBBB......",
-  ],
-};
-
-type Pose = { frame: number; sit: boolean; eye: number };
-
-function paint(look: Look, pose: Pose): (string | null)[][] {
-  const g: (string | null)[][] = Array.from({ length: GH }, () => Array(GW).fill(null));
-  const bob = pose.sit ? 2 : pose.frame % 2; // 걸을 때 위아래로 1픽셀, 앉으면 2픽셀 내려앉는다
-  const e = pose.eye;
-  const set = (x: number, y: number, c: string | null | undefined, dy = bob) => {
-    if (!c) return;
-    const gx = x + 1;
-    const gy = y + 1 + dy;
-    if (gx >= 0 && gx < GW && gy >= 0 && gy < GH) g[gy][gx] = c;
-  };
-  const map = (rows: string[], y0: number, pal: Record<string, string>, dx = 0, dy = bob) =>
-    rows.forEach((r, j) => [...r].forEach((ch, i) => set(i + dx, y0 + j, pal[ch], dy)));
-  const rect = (x: number, y: number, w: number, h: number, c: string, dy = bob) => {
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) set(x + i, y + j, c, dy);
-  };
-
-  const hc = look.hairColor;
-  const hairPal = { h: hc, d: hexShade(hc, -0.16), l: hexShade(hc, 0.14) };
-  const hair = HAIR_MAP[look.hair];
-
-  // 긴 머리 뒷부분
-  if (look.hair === "long") {
-    rect(2, 16, 3, 9, hairPal.h);
-    rect(21, 16, 3, 9, hairPal.h);
-    rect(2, 16, 1, 9, hairPal.d);
-    rect(23, 16, 1, 9, hairPal.d);
+const pictures = new Map<string, HTMLImageElement>();
+function picture(url: string): HTMLImageElement | null {
+  let img = pictures.get(url);
+  if (!img) {
+    img = new Image();
+    img.src = url;
+    pictures.set(url, img);
   }
-
-  // 다리·신발
-  const legPal = { p: "#34405e", P: "#283149", s: "#7a4f33", S: "#553521" };
-  if (pose.sit) {
-    map(["........pppP..pppP........", ".......sssss..sssss......."], 29, legPal, 0, 0);
-  } else {
-    const L = pose.frame === 1 ? -1 : 0;
-    const R = pose.frame === 3 ? -1 : 0;
-    map(["........pppP", "........pppP", ".......sssss", ".......SSSSS"], 27 + L, legPal, 0, 0);
-    map(["..............pppP", "..............pppP", "..............sssss", "..............SSSSS"], 27 + R, legPal, 0, 0);
-  }
-
-  // 옷
-  const c = look.color;
-  map(OUTFIT_MAP[look.outfit], 18, {
-    b: c,
-    B: hexShade(c, -0.13),
-    l: hexShade(c, 0.1),
-    w: "#f7f7f4",
-    W: "#d5d8df",
-    i: c,
-    I: hexShade(c, -0.13),
-    c: "#fff1d6",
-    k: SKIN,
-  });
-
-  // 얼굴
-  map(FACE, 6, { k: SKIN, K: SKIN_SH });
-  // 표정: 눈(8~9, 16~17칸)·입·볼
-  const EYE = "#2a2020";
-  const BLUSH = "#f4a3a0";
-  const MOUTH = "#d27f6c";
-  const face = look.face;
-  for (const ex of [8 + e, 16 + e]) {
-    switch (face) {
-      case "happy": // ^ ^
-        set(ex - 1, 12, EYE);
-        set(ex, 11, EYE);
-        set(ex + 1, 11, EYE);
-        set(ex + 2, 12, EYE);
-        break;
-      case "focus": // 가늘게 뜬 눈
-        rect(ex, 12, 2, 2, EYE);
-        rect(ex, 11, 2, 1, SKIN_SH);
-        break;
-      case "think": // 위를 보는 눈
-        rect(ex, 11, 2, 2, EYE);
-        set(ex + 1, 11, "#ffffff");
-        break;
-      case "sleepy": // 감은 눈
-        rect(ex, 13, 2, 1, EYE);
-        break;
-      case "idea": // 반짝이는 큰 눈
-        rect(ex, 11, 2, 3, EYE);
-        set(ex + 1, 11, "#ffffff");
-        set(ex, 13, "#ffffff");
-        break;
-      default:
-        rect(ex, 11, 2, 3, EYE);
-        set(ex + 1, 11, "#ffffff");
-    }
-  }
-  const blush = face === "happy" ? "#f28c8c" : BLUSH;
-  rect(6 + e, 14, 2, 1, blush);
-  rect(18 + e, 14, 2, 1, blush);
-  switch (face) {
-    case "happy": // 활짝 웃는 입
-      rect(11 + e, 15, 4, 1, "#a8483f");
-      rect(12 + e, 16, 2, 1, "#e98a86");
-      break;
-    case "focus": // 꾹 다문 입
-      rect(11 + e, 15, 4, 1, MOUTH);
-      break;
-    case "think": // 삐뚤어진 입 + 땀방울
-      set(12 + e, 15, MOUTH);
-      set(13 + e, 16, MOUTH);
-      set(14 + e, 15, MOUTH);
-      rect(19 + e, 11, 1, 2, "#8cc8ee");
-      break;
-    case "idea": // 동그랗게 벌린 입
-      rect(12 + e, 15, 2, 2, "#a8483f");
-      break;
-    case "sleepy": // 작은 입
-      set(12 + e, 16, MOUTH);
-      break;
-    default:
-      rect(12 + e, 15, 2, 1, MOUTH);
-  }
-
-  // 머리카락
-  map(hair, 0, hairPal);
-
-  // 안경
-  const lens = (x: number, col: string, kind: Look["glasses"]) => {
-    if (kind === "sun") {
-      rect(x, 11, 4, 3, "#2a2626");
-      set(x + 1, 11, "#6b6f78");
-      rect(x, 10, 4, 1, col);
-      return;
-    }
-    if (kind !== "thin") rect(x + (kind === "round" ? 1 : 0), 10, kind === "round" ? 2 : 4, 1, col);
-    rect(x + (kind === "round" ? 1 : 0), 14, kind === "round" ? 2 : 4, 1, col);
-    for (let y = kind === "thin" ? 12 : 11; y <= 13; y++) {
-      set(x, y, col);
-      set(x + 3, y, col);
-    }
-  };
-  if (look.glasses !== "none") {
-    const col = look.glasses === "round" ? "#7a4a2a" : look.glasses === "thin" ? "#8d949c" : "#2a2626";
-    lens(7 + e, col, look.glasses);
-    lens(15 + e, col, look.glasses);
-    rect(11 + e, 11, 4, 1, col);
-  }
-
-  // 모자·액세서리
-  switch (look.hat) {
-    case "headphones": {
-      const n = "#93a6cc";
-      const N = "#6b80a8";
-      rect(8, 0, 10, 1, n);
-      rect(6, 1, 2, 1, n);
-      rect(18, 1, 2, 1, n);
-      rect(4, 2, 2, 1, n);
-      rect(20, 2, 2, 1, n);
-      rect(3, 3, 1, 6, n);
-      rect(22, 3, 1, 6, n);
-      rect(1, 9, 3, 5, N);
-      rect(22, 9, 3, 5, N);
-      rect(2, 10, 1, 2, n);
-      rect(23, 10, 1, 2, n);
-      break;
-    }
-    case "cap":
-      rect(8, 0, 10, 1, "#c9c3e3");
-      rect(6, 1, 14, 1, "#c9c3e3");
-      rect(4, 2, 18, 5, "#c9c3e3");
-      rect(8, 2, 3, 1, "#e6e2f4");
-      rect(12, 0, 2, 1, "#a9a1cf");
-      rect(3, 7, 20, 1, "#a9a1cf");
-      break;
-    case "beanie":
-      rect(11, 0, 4, 1, "#f6ead2");
-      rect(8, 1, 10, 1, "#d9b27a");
-      rect(6, 2, 14, 1, "#d9b27a");
-      rect(4, 3, 18, 4, "#d9b27a");
-      rect(7, 3, 2, 1, "#e8c894");
-      rect(3, 7, 20, 2, "#c49a5e");
-      for (let x = 4; x < 23; x += 2) rect(x, 7, 1, 2, "#b0884f");
-      break;
-    case "cat": {
-      const k = "#2b2626";
-      for (const [x, w] of [
-        [5, 1],
-        [5, 2],
-        [5, 3],
-        [5, 4],
-      ] as const) {
-        const y = w - 1;
-        rect(x, y, w, 1, k);
-        rect(21 - w, y, w, 1, k);
-      }
-      rect(6, 2, 1, 2, "#f2a5a0");
-      rect(19, 2, 1, 2, "#f2a5a0");
-      break;
-    }
-    case "goggles":
-      rect(2, 6, 22, 1, "#7a5534");
-      rect(6, 4, 6, 4, "#c9a25a");
-      rect(14, 4, 6, 4, "#c9a25a");
-      rect(7, 5, 4, 2, "#bfe3f2");
-      rect(15, 5, 4, 2, "#bfe3f2");
-      set(7, 5, "#ffffff");
-      set(15, 5, "#ffffff");
-      break;
-  }
-
-  // 외곽선: 빈 칸 중 칠한 칸과 맞닿은 곳 (대각선 포함하지 않음)
-  const out = g.map((r) => r.slice());
-  for (let y = 0; y < GH; y++)
-    for (let x = 0; x < GW; x++) {
-      if (g[y][x]) continue;
-      if (g[y - 1]?.[x] || g[y + 1]?.[x] || g[y][x - 1] || g[y][x + 1]) out[y][x] = OL;
-    }
-  return out;
+  return img.complete && img.naturalWidth ? img : null;
 }
 
-// 프로필 사진용 SVG: 마을 캐릭터와 똑같은 픽셀을 그대로 옮긴다 (빌드 때·브라우저 어디서나)
-// crop: bust = 머리~어깨(정사각형), full = 전신
-const mixWhite = (hex: string, k: number) => {
-  const n = parseInt(hex.slice(1), 16);
-  const f = (c: number) => Math.round(c + (255 - c) * k);
-  return "#" + [f(n >> 16), f((n >> 8) & 255), f(n & 255)].map((v) => v.toString(16).padStart(2, "0")).join("");
+// 꾸미기 창·버튼에 쓰는 프로필 사진 주소
+export const photoUrl = (look: Look) => pictureOf(look).photo;
+// 그림을 불러온 뒤에 할 일 (꾸미기 창 다시 그리기 등)
+export function whenPictureReady(look: Look, fn: () => void) {
+  const url = pictureOf(look).photo;
+  picture(url);
+  const img = pictures.get(url)!;
+  if (!(img.complete && img.naturalWidth)) img.addEventListener("load", fn, { once: true });
+}
+
+// 마을은 월드를 저해상도 층에 그린다. 캐릭터 그림은 그 층에 그리면 흐려지니, game.ts 가 hiResDraw 를 정해 두면
+// 그림만 따로 모아 원래 해상도로 덧그린다 (글자와 같은 방식)
+type Blit = (ctx: CanvasRenderingContext2D, img: CanvasImageSource, sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number) => boolean;
+let hiResDraw: Blit | null = null;
+export const setHiResDraw = (fn: Blit | null) => {
+  hiResDraw = fn;
 };
-export function avatarSvg(look: Look, opts: { crop?: "bust" | "full"; background?: boolean; title?: string } = {}) {
-  const g = paint(look, { frame: 0, sit: false, eye: 0 });
-  const crop = opts.crop ?? "bust";
-  const rows = crop === "bust" ? GW : GH; // 머리~어깨를 정사각형으로
-  const out: string[] = [];
-  if (opts.background !== false) out.push(`<rect width="${GW}" height="${rows}" fill="${mixWhite(look.color, 0.82)}"/>`);
-  for (let y = 0; y < rows; y++) {
-    let x = 0;
-    while (x < GW) {
-      const c = g[y]?.[x];
-      if (!c) {
-        x++;
-        continue;
+const blit: Blit = (ctx, img, sx, sy, sw, sh, dx, dy, dw, dh) => {
+  if (hiResDraw?.(ctx, img, sx, sy, sw, sh, dx, dy, dw, dh)) return true;
+  ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+  return true;
+};
+
+// 사람 캐릭터 전신 그림. 단위는 모두 그림 칸이고, 자세(서기·왼발·오른발·앉기)마다 한 번 만들어 두고 다시 쓴다.
+//  1) 동그란 사진의 둥근 아래 끝(CUT 칸)을 자르고, 둥근 아래 외곽선은 지운다
+//  2) 그 뒤에 옷의 대표 색으로 웃옷 아랫단(밝은 면·어두운 면·1칸 외곽선)을 그려 몸통을 잇는다
+//  3) 골반·바지·신발을 같은 칸 크기로 붙인다
+type Pose = "stand" | "left" | "right" | "sit";
+const CUT = 8;
+const UP = 12; // 웃옷 아랫단이 사진 뒤로 올라가는 칸
+const HEM = 10; // 사진 아래로 내려오는 웃옷 칸
+const LEG = 22; // 웃옷 아래 끝 ~ 발바닥
+const SIT_LEG = 12;
+const BOB = 4; // 걸을 때 몸이 들썩이는 높이
+const LIFT = 4; // 걸을 때 드는 발 높이
+const LINE = "#3b2d26";
+const PANTS = ["#34405e", "#46557c", "#28314a"]; // 바탕·밝은 면·어두운 면
+const SHOE = ["#553521", "#74502f"];
+const mix = (c: number[], t: number, k: number) => `rgb(${c.map((v) => Math.round(v + (t - v) * k)).join(",")})`;
+const figures = new WeakMap<HTMLImageElement, Map<Pose, HTMLCanvasElement>>();
+function figureOf(img: HTMLImageElement, pose: Pose) {
+  let byPose = figures.get(img);
+  if (!byPose) figures.set(img, (byPose = new Map()));
+  const hit = byPose.get(pose);
+  if (hit) return hit;
+  const w = img.width;
+  const sh = img.height - CUT;
+
+  // 1) 잘라 낸 사진 + 옷 대표 색 (아래 6줄 가운데 절반에서 가장 많은 색)
+  const top = document.createElement("canvas");
+  top.width = w;
+  top.height = sh;
+  const tg = top.getContext("2d")!;
+  tg.drawImage(img, 0, 0);
+  const px = tg.getImageData(0, 0, w, sh);
+  const d = px.data;
+  const lum = (i: number) => d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+  const groups = new Map<number, number[]>();
+  for (let y = sh - 6; y < sh; y++)
+    for (let x = w >> 2; x < (3 * w) >> 2; x++) {
+      const i = (y * w + x) * 4;
+      if (d[i + 3] < 128 || lum(i) < 70) continue;
+      const key = ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4);
+      const g = groups.get(key) ?? [0, 0, 0, 0];
+      g[0] += d[i];
+      g[1] += d[i + 1];
+      g[2] += d[i + 2];
+      g[3]++;
+      groups.set(key, g);
+    }
+  const best = [...groups.values()].sort((p, q) => q[3] - p[3])[0] ?? [200, 200, 200, 1];
+  const cloth = best.slice(0, 3).map((v) => v / best[3]);
+  // 둥근 아래 외곽선 지우기 (아래쪽 16줄 안에서 열마다 맨 아래 어두운 칸 두 개)
+  for (let x = 0; x < w; x++) {
+    let yb = -1;
+    for (let y = sh - 1; y >= 0; y--)
+      if (d[(y * w + x) * 4 + 3] >= 128) {
+        yb = y;
+        break;
       }
-      let x2 = x + 1;
-      while (x2 < GW && g[y][x2] === c) x2++;
-      out.push(`<rect x="${x}" y="${y}" width="${x2 - x}" height="1" fill="${c}"/>`);
-      x = x2;
+    if (yb < sh - 16) continue;
+    for (const y of [yb, yb - 1]) if (y >= 0 && lum((y * w + x) * 4) < 90) d[(y * w + x) * 4 + 3] = 0;
+  }
+  tg.putImageData(px, 0, 0);
+
+  const leg = pose === "sit" ? SIT_LEG : LEG;
+  const H = BOB + sh + HEM + 1 + leg;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = H;
+  const g = c.getContext("2d")!;
+  g.imageSmoothingEnabled = false;
+  const rect = (color: string, x: number, y: number, rw: number, rh: number) => {
+    if (rw <= 0 || rh <= 0) return;
+    g.fillStyle = color;
+    g.fillRect(x, y, rw, rh);
+  };
+  // 걸음 사이 자세에서는 몸이 BOB 칸 올라간다 (발은 그대로 땅에)
+  const t0 = pose === "left" || pose === "right" ? 0 : BOB;
+  const base = mix(cloth, 0, 0);
+  const light = mix(cloth, 255, 0.18);
+  const dark = mix(cloth, 0, 0.22);
+
+  // 2) 웃옷 아랫단: 사진 뒤 UP 칸 + 아래로 HEM 칸 (3줄마다 1칸씩 좁아진다, 맨 아래 2줄은 단)
+  const xa = Math.round(w * 0.2);
+  const xb = Math.round(w * 0.8) - 1;
+  rect(LINE, xa - 1, t0 + sh - UP, xb - xa + 3, UP);
+  rect(base, xa, t0 + sh - UP, xb - xa + 1, UP);
+  rect(light, xa, t0 + sh - UP, 2, UP);
+  rect(dark, xb - 2, t0 + sh - UP, 3, UP);
+  let x0 = xa;
+  let x1 = xb;
+  for (let r = 0; r < HEM; r++) {
+    x0 = xa + Math.floor(r / 3);
+    x1 = xb - Math.floor(r / 3);
+    const y = t0 + sh + r;
+    rect(LINE, x0 - 1, y, x1 - x0 + 3, 1);
+    rect(r >= HEM - 2 ? dark : base, x0, y, x1 - x0 + 1, 1);
+    if (r < HEM - 2) {
+      rect(light, x0, y, 2, 1);
+      rect(dark, x1 - 2, y, 3, 1);
     }
   }
-  const title = opts.title ? `<title>${opts.title.replace(/[<&>]/g, "")}</title>` : "";
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${GW} ${rows}" shape-rendering="crispEdges" role="img">${title}${out.join("")}</svg>`;
-}
-export const avatarDataUrl = (look: Look, opts: Parameters<typeof avatarSvg>[1] = {}) =>
-  `data:image/svg+xml;charset=utf-8,${encodeURIComponent(avatarSvg(look, opts))}`;
+  const yb = t0 + sh + HEM;
+  rect(LINE, x0 - 1, yb, x1 - x0 + 3, 1);
 
-const cache = new Map<string, HTMLCanvasElement>();
-function sprite(look: Look, pose: Pose) {
-  const key = `${look.color}|${look.hair}|${look.hairColor}|${look.glasses}|${look.hat}|${look.outfit}|${look.face}|${pose.frame}|${pose.sit}|${pose.eye}`;
-  let c = cache.get(key);
-  if (c) return c;
-  c = document.createElement("canvas");
-  c.width = GW * P;
-  c.height = GH * P;
-  const ctx = c.getContext("2d")!;
-  const g = paint(look, pose);
-  for (let y = 0; y < GH; y++)
-    for (let x = 0; x < GW; x++) {
-      if (!g[y][x]) continue;
-      ctx.fillStyle = g[y][x]!;
-      ctx.fillRect(x * P, y * P, P, P);
-    }
-  if (cache.size > 400) cache.clear();
-  cache.set(key, c);
+  // 3) 골반 + 다리 두 개 (사이에 2칸 선) + 신발
+  let hw = x1 - x0 + 1 - 6;
+  hw -= hw % 2;
+  const hx = Math.round(w / 2) - hw / 2;
+  const hipTop = yb - 1;
+  const lw = (hw - 2) / 2;
+  const legs: [number, number][] = [
+    [hx, pose === "left" ? LIFT : 0],
+    [hx + lw + 2, pose === "right" ? LIFT : 0],
+  ];
+  for (const [lx, up] of legs) rect(LINE, lx - 1, hipTop, lw + 2, H - up - hipTop);
+  rect(LINE, hx - 1, hipTop, hw + 2, 4);
+  rect(PANTS[0], hx, hipTop, hw, 3);
+  for (const [lx, up] of legs) {
+    const shoeTop = H - up - 5;
+    rect(PANTS[0], lx, hipTop, lw, shoeTop - hipTop - 1);
+    rect(PANTS[1], lx + 1, hipTop + 1, 2, shoeTop - hipTop - 3);
+    rect(PANTS[2], lx + lw - 3, hipTop, 3, shoeTop - hipTop - 1);
+    rect(SHOE[0], lx, shoeTop, lw + 1, 4);
+    rect(SHOE[1], lx + 1, shoeTop, lw >> 1, 1);
+  }
+  // 사진은 맨 위에 (웃옷 아랫단의 윗부분을 덮는다)
+  g.drawImage(top, 0, t0);
+  byPose.set(pose, c);
   return c;
 }
 
-// 꾸미기 창에서 쓰는 미리보기 이미지 (part: 머리 쪽만 / 몸 쪽만 / 전체)
-export function previewUrl(look: Look, part: "head" | "body" | "full" = "full", scale = 2) {
-  const s = sprite(look, { frame: 0, sit: false, eye: 0 });
-  const [y0, h] = part === "head" ? [0, 19] : part === "body" ? [17, 17] : [0, GH];
-  const c = document.createElement("canvas");
-  c.width = GW * scale;
-  c.height = h * scale;
-  const ctx = c.getContext("2d")!;
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(s, 0, y0 * P, GW * P, h * P, 0, 0, GW * scale, h * scale);
-  return c.toDataURL();
-}
-
-// x,y 는 발 위치. sit 이면 의자에 앉은 모습.
+// x,y 는 발 위치. sit 이면 의자에 앉은 모습. 그림을 아직 못 불러왔으면 그림자만 그린다
 export function drawPerson(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -564,14 +248,89 @@ export function drawPerson(
   dir: number,
   opts: { sit?: boolean; seed?: string } = {},
 ) {
-  const sit = !!opts.sit;
+  if (drawPicture(ctx, x, y, look, moving, t, dir, !!opts.sit)) return;
   ctx.fillStyle = "rgba(40,30,20,0.2)";
   ctx.beginPath();
   ctx.ellipse(x, y + 2, 12, 4.5, 0, 0, Math.PI * 2);
   ctx.fill();
+}
+
+// 상반신 그림 + 걷는 픽셀 다리. 그림을 아직 못 불러왔으면 false (그림자만 그린다)
+function drawPicture(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  look: Look,
+  moving: boolean,
+  t: number,
+  _dir: number,
+  sit: boolean,
+) {
+  const img = picture(pictureOf(look).walk);
+  if (!img) return false;
+  // 그림 한 칸을 WALK_CELL 만큼 그린다. 모든 캐릭터가 같은 104칸 격자(WALK_CELLS)라 픽셀 크기가 같다
+  const k = WALK_CELL;
+  const w = img.width * k;
   const frame = moving && !sit ? Math.floor(t * 8) % 4 : 0;
-  const eye = dir > 0 ? 1 : dir < 0 ? -1 : 0;
-  const s = sprite(look, { frame, sit, eye });
+  const bob = sit ? 4 : frame % 2 ? -P : 0;
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(s, Math.round(x - (GW * P) / 2), Math.round(y - (GH - 2) * P + 2));
+  ctx.fillStyle = "rgba(40,30,20,0.2)";
+  ctx.beginPath();
+  ctx.ellipse(x, y + 2, 12, 4.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // 동물 후보(paws)는 짧고 통통한 털색 다리 + 흰 발, 사람은 바지 + 신발
+  const paws: string | undefined = !look.own && look.preset ? AVATAR_PRESETS[look.preset]?.paws : undefined;
+  if (paws) {
+    // 강아지·고양이: 엎드린 네 발 자세. 옆으로 긴 몸통 위에 얼굴 그림을 얹고, 몸은 가는 방향의 뒤로 늘어진다
+    const line = "#3a3238";
+    const back = _dir ? -_dir : 1;
+    const bx = Math.round(x + back * 14);
+    const by = Math.round(y - 7 + (sit ? 2 : 0));
+    const stepA = frame === 1 ? 2 : 0;
+    const stepB = frame === 3 ? 2 : 0;
+    // 꼬리 (살랑살랑)
+    const wag = Math.round(Math.sin(t * (moving ? 14 : 4)) * 2);
+    ctx.fillStyle = line;
+    ctx.fillRect(bx + back * 21 - (back < 0 ? 4 : 0), by - 11 + wag, 5, 10);
+    ctx.fillStyle = paws;
+    ctx.fillRect(bx + back * 21 - (back < 0 ? 3 : -1), by - 10 + wag, 3, 8);
+    // 다리 4개 (몸통 아래로 짧게, 걸을 때 번갈아 든다)
+    const leg = (lx: number, lift: number) => {
+      const lh = sit ? 2 : 5;
+      ctx.fillStyle = line;
+      ctx.fillRect(Math.round(lx - 1), by + 3 - lift, 7, lh + 2);
+      ctx.fillStyle = paws;
+      ctx.fillRect(Math.round(lx), by + 3 - lift, 5, lh - 1);
+      ctx.fillStyle = "#fbf7f2";
+      ctx.fillRect(Math.round(lx), by + 2 + lh - lift, 5, 2);
+    };
+    leg(x - 9, stepA);
+    leg(x + 4, stepB);
+    leg(bx + back * 7 - 2, stepB);
+    leg(bx + back * 15 - 2, stepA);
+    // 몸통
+    ctx.fillStyle = line;
+    ctx.beginPath();
+    ctx.ellipse(bx, by, 21, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = paws;
+    ctx.beginPath();
+    ctx.ellipse(bx, by, 20, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fbf7f2";
+    ctx.fillRect(bx - 12, by + 3, 24, 2);
+    // 얼굴 그림: 몸통 앞쪽 위에 얹는다 (아래 가슴 부분은 몸통에 묻힌다)
+    const iw = img.width;
+    const ih = Math.round(img.height * 0.82);
+    const hx = Math.round(x - w / 2);
+    const hy = Math.round(by + 5 - ih * k + (sit ? 0 : bob));
+    blit(ctx, img, 0, 0, iw, ih, hx, hy, w, ih * k);
+    return true;
+  }
+  // 사람: 전신 그림(figureOf)을 발 위치에 맞춰 그대로 올린다
+  const fig = figureOf(img, sit ? "sit" : frame === 1 ? "left" : frame === 3 ? "right" : "stand");
+  const fw = fig.width * k;
+  const fh = fig.height * k;
+  blit(ctx, fig, 0, 0, fig.width, fig.height, Math.round(x - fw / 2), Math.round(y - fh), fw, fh);
+  return true;
 }

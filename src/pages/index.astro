@@ -21,7 +21,7 @@ const authorMap = await getAuthorMap();
     <div class="container">
       <div class="row items-center">
         <div class="mb-10 lg:col-6 lg:mb-0">
-          <h1 set:html={markdownify(banner.title)} class="home-hero-title mb-5 text-h3 lg:text-h1" />
+          <h1 set:html={markdownify(banner.title)} class="home-hero-title brand-title mb-5 text-h3 lg:text-h1" />
           <p set:html={markdownify(banner.content)} class="mb-8 text-base leading-relaxed" />
           <div class="flex flex-wrap gap-3">
             {
@@ -74,7 +74,7 @@ const authorMap = await getAuthorMap();
   <!-- 리뷰 기록 (잔디) -->
   <section class="home-section">
     <div class="container">
-      <h2 class="section-title mb-6">리뷰 기록</h2>
+      <h2 class="section-title brand-title mb-6">리뷰 기록</h2>
       <PostHeatmap />
     </div>
   </section>
@@ -82,13 +82,13 @@ const authorMap = await getAuthorMap();
   <!-- 3. 참여자 -->
   <section class="home-section">
     <div class="container text-center">
-      <h2 class="section-title mb-6">참여자</h2>
-      <ul class="flex flex-wrap justify-center gap-10">
+      <h2 class="section-title brand-title mb-6">참여자</h2>
+      <ul class="flex flex-wrap justify-center gap-x-16 gap-y-10">
         {
           authors.map((a) => (
             <li>
               <a href={`/authors/${a.id}`} class="group block w-28">
-                <AuthorAvatar id={a.id} name={a.data.title} class="mx-auto mb-3 h-28 w-28 transition group-hover:scale-105" />
+                <AuthorAvatar id={a.id} name={a.data.title} class="mx-auto mb-3 h-[128px] w-[128px] transition group-hover:scale-105" />
                 <span class="font-semibold text-text-dark dark:text-darkmode-text-dark">{a.data.title}</span>
               </a>
             </li>

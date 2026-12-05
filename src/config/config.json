@@ -38,14 +38,9 @@
     "enable": false,
     "gtm_id": "GTM-XXXXXX"
   },
-  "disqus": {
-    "enable": false,
-    "shortname": "themefisher-template",
-    "settings": {}
-  },
   "metadata": {
     "meta_author": "ML Blog",
-    "meta_image": "/images/og-image.png",
+    "meta_image": "/images/banner.png",
     "meta_description": "함께 읽고 정리한 머신러닝 논문 리뷰"
   },
   "llms": {

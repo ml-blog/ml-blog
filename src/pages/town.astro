@@ -4,7 +4,7 @@ import likes from "@/data/likes.json";
 import Base from "@/layouts/Base.astro";
 import { getAuthorMap } from "@/lib/authors";
 import { getSinglePage } from "@/lib/contentParser.astro";
-import { getThisWeek, getTownAuthors } from "@/lib/writerData";
+import { getThisWeek, getTownAuthors } from "@/lib/townData";
 import PageHeader from "@/partials/PageHeader.astro";
 import { toTownPosts } from "@/features/town/posts";
 import type { TownData } from "@/features/town/types";
@@ -176,8 +176,8 @@ const town: TownData = {
     z-index: 30;
     top: calc(100% + 6px);
     right: 0;
-    width: max-content;
-    max-width: calc(100vw - 2rem);
+    /* 후보가 많아도 한 줄로 늘어나지 않게 폭을 정하고 줄바꿈한다 (화면 밖으로 나가면 game.ts 가 안으로 당긴다) */
+    width: min(36rem, calc(100vw - 2rem));
     border: 1px solid var(--color-border);
     border-radius: 0.5rem;
     background: var(--color-body);
@@ -230,13 +230,14 @@ const town: TownData = {
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* 미리보기: 동그란 배경색(인라인 style) 위에 캐릭터 */
   .town-editor-preview {
-    width: 96px;
+    width: 128px;
+    height: 128px;
+    box-sizing: content-box; /* 테두리 안쪽이 딱 64의 배수가 되게 */
     image-rendering: pixelated;
-    border-radius: 0.5rem;
-    background: #fff;
+    border-radius: 9999px;
     border: 1.5px solid #ece4da;
-    padding: 0.4rem 0;
   }
   .town-editor-parts {
     display: grid;
@@ -448,10 +449,12 @@ const town: TownData = {
     gap: 0.85rem;
     align-items: center;
   }
+  /* 프로필 사진은 128칸 픽셀이라 64px 의 배수로 보여야 또렷하다 */
   .town-house-photo {
     flex: none;
-    width: 3.6rem;
-    height: 3.6rem;
+    width: 64px;
+    height: 64px;
+    box-sizing: content-box; /* 테두리 안쪽이 딱 64의 배수가 되게 */
     border-radius: 9999px;
     overflow: hidden;
     border: 2px solid #4b3a33;

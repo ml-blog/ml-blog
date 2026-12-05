@@ -1,28 +1,67 @@
 ---
-const { source, className } = Astro.props;
+// SNS 아이콘 줄. link 만 있으면 주소를 보고 아이콘·이름을 자동으로 정한다 (src/lib/socialIcon.ts)
+import * as FaIcons from "react-icons/fa6";
 import DynamicIcon from "@/helpers/DynamicIcon";
+import { resolveSocial, type SocialLink } from "@/lib/socialIcon";
 
 export interface ISocial {
-  name: string;
-  icon: string;
-  link: string;
+  name?: string;
+  icon?: string;
+  link?: string;
 }
+
+const { source, className } = Astro.props as { source: (ISocial | undefined)[]; className?: string };
+const links = (source ?? [])
+  .filter((s): s is SocialLink => !!s?.link)
+  .map((s) => resolveSocial(s, (name) => name in FaIcons));
 ---
 
 <ul class={className}>
   {
-    source.map((social: ISocial) => (
+    links.map((social) => (
       <li>
+        {social.link.startsWith("mailto:") ? (
+          <button
+            type="button"
+            class="social-copy relative flex h-8 w-8 items-center justify-center text-text-light transition hover:text-text-dark dark:text-darkmode-text-light dark:hover:text-darkmode-text-dark"
+            aria-label="이메일 주소 복사"
+            title="이메일 주소 복사"
+            data-copy={social.link.replace(/^mailto:/, "")}
+          >
+            <span class="sr-only">이메일 주소 복사</span>
+            <DynamicIcon className="inline-block h-5 w-5" icon={social.icon} />
+            <span class="social-copy-tip pointer-events-none absolute -top-7 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded bg-dark px-2 py-0.5 text-xs text-white">
+              복사했어요
+            </span>
+          </button>
+        ) : (
         <a
           aria-label={social.name}
+          title={social.name}
           href={social.link}
-          target="_blank"
+          target={social.link.startsWith("/") || social.link.startsWith("mailto:") ? undefined : "_blank"}
           rel="noopener noreferrer nofollow"
         >
           <span class="sr-only">{social.name}</span>
           <DynamicIcon className="inline-block" icon={social.icon} />
         </a>
+        )}
       </li>
     ))
   }
 </ul>
+
+
+<script>
+  // 편지 아이콘: 누르면 이메일 주소를 클립보드에 복사하고 "복사했어요" 를 잠깐 보여 준다
+  document.addEventListener("click", async (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>(".social-copy");
+    if (!btn?.dataset.copy) return;
+    await navigator.clipboard.writeText(btn.dataset.copy);
+    const tip = btn.querySelector<HTMLElement>(".social-copy-tip");
+    if (!tip) return;
+    tip.classList.remove("hidden");
+    clearTimeout(Number(btn.dataset.timer));
+    btn.dataset.timer = String(window.setTimeout(() => tip.classList.add("hidden"), 1500));
+  });
+</script>

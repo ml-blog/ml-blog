@@ -47,11 +47,16 @@ const FLOWER_COLORS = ["#ffffff", "#ffd1dc", "#ffe27a", "#f6a5c0"];
 export function buildWorld(data: TownData): World {
   const px = (t: number) => t * T;
   const nA = data.authors.length;
+  // 참여자 연구실은 한 줄에 LABS_PER_ROW 개씩, 넘치면 아래에 새 줄을 만든다 (마을이 아래로 길어진다)
   const LAB_W = 6;
   const LAB_GAP = 3;
-  const labsW = nA * LAB_W + Math.max(0, nA - 1) * LAB_GAP;
+  const LABS_PER_ROW = 4;
+  const ROW_PITCH = 9; // 연구실 줄 사이 간격(타일): 건물 5 + 문 앞 길 + 가로길 + 여백
+  const rowCount = Math.max(1, Math.ceil(nA / LABS_PER_ROW));
+  const rowWidth = (n: number) => n * LAB_W + Math.max(0, n - 1) * LAB_GAP;
+  const labsW = rowWidth(Math.min(nA, LABS_PER_ROW));
   const W = Math.max(36, labsW + 12);
-  const H = 31;
+  const H = 31 + (rowCount - 1) * ROW_PITCH;
   const cx = W / 2;
 
   const solids: Rect[] = [];
@@ -113,11 +118,15 @@ export function buildWorld(data: TownData): World {
   ];
   for (const l of lamps) solids.push({ x: l.x - 5, y: l.y - 4, w: 10, h: 8 });
 
-  // 3) 아래쪽: 참여자 연구실 (문이 아래를 본다)
+  // 3) 아래쪽: 참여자 연구실 (문이 아래를 본다). 새 참여자는 마지막 줄 끝에, 줄이 차면 그 아래 새 줄에 생긴다
   const labTop = 21;
-  const lx0 = cx - labsW / 2;
+  const rowTop = (r: number) => labTop + r * ROW_PITCH;
   data.authors.forEach((a, i) => {
-    const rect = { x: px(lx0 + i * (LAB_W + LAB_GAP)), y: px(labTop), w: px(LAB_W), h: px(5) };
+    const r = Math.floor(i / LABS_PER_ROW);
+    const k = i % LABS_PER_ROW;
+    const inRow = Math.min(LABS_PER_ROW, nA - r * LABS_PER_ROW);
+    const lx0 = cx - rowWidth(inRow) / 2;
+    const rect = { x: px(lx0 + k * (LAB_W + LAB_GAP)), y: px(rowTop(r)), w: px(LAB_W), h: px(5) };
     addBuilding({
       kind: "lab",
       id: `lab:${a.id}`,
@@ -130,12 +139,13 @@ export function buildWorld(data: TownData): World {
     });
     paths.push({ x: rect.x + rect.w / 2 - px(1), y: rect.y + rect.h, w: px(2), h: px(1.2) });
   });
-  // 연구실 앞 가로길 + 광장과 잇는 길
-  const rowL = Math.min(lx0 - 2, cx - 8);
-  const rowR = Math.max(lx0 + labsW + 2, cx + 8);
-  paths.push({ x: px(rowL), y: px(labTop + 6), w: px(rowR - rowL), h: px(1.4) });
-  paths.push({ x: px(rowL), y: px(18), w: px(1.6), h: px(labTop + 7.4 - 18) });
-  paths.push({ x: px(rowR - 1.6), y: px(18), w: px(1.6), h: px(labTop + 7.4 - 18) });
+  // 줄마다 연구실 앞 가로길 + 양옆에서 광장까지 잇는 세로길
+  const rowL = Math.min(cx - labsW / 2 - 2, cx - 8);
+  const rowR = Math.max(cx + labsW / 2 + 2, cx + 8);
+  for (let r = 0; r < rowCount; r++) paths.push({ x: px(rowL), y: px(rowTop(r) + 6), w: px(rowR - rowL), h: px(1.4) });
+  const lastRow = rowTop(rowCount - 1) + 7.4;
+  paths.push({ x: px(rowL), y: px(18), w: px(1.6), h: px(lastRow - 18) });
+  paths.push({ x: px(rowR - 1.6), y: px(18), w: px(1.6), h: px(lastRow - 18) });
 
   // 4) 연못 · 표지판 · 울타리
   const pond = { x: px(W - 6), y: px(16), rx: px(3.4), ry: px(2) };
@@ -143,7 +153,7 @@ export function buildWorld(data: TownData): World {
   const sign = { x: px(5.5), y: px(15.4) };
   solids.push({ x: sign.x - px(1.6), y: sign.y - 6, w: px(3.2), h: 10 });
   const fences: Rect[] = [];
-  for (const fx of [3, W - 7]) fences.push({ x: px(fx), y: px(H - 3), w: px(4), h: px(0.6) });
+  for (const fx of [3, W - 7]) fences.push({ x: px(fx), y: px(H - 2.2), w: px(4), h: px(0.6) });
   solids.push(...fences);
 
   // 5) 나무 · 덤불 · 꽃 (건물·길·광장을 피해서)
@@ -153,7 +163,8 @@ export function buildWorld(data: TownData): World {
     ...paths.map((p) => ({ x: p.x - 20, y: p.y - 20, w: p.w + 40, h: p.h + 40 })),
     { x: plaza.x - plaza.rx - 30, y: plaza.y - plaza.ry - 60, w: plaza.rx * 2 + 60, h: plaza.ry * 2 + 90 },
     { x: pond.x - pond.rx - 30, y: pond.y - pond.ry - 30, w: pond.rx * 2 + 60, h: pond.ry * 2 + 60 },
-    { x: sign.x - 70, y: sign.y - 70, w: 140, h: 100 },
+    // 팻말 아래쪽 나무는 키가 커서(약 70) 팻말을 가리니, 아래로 넉넉히 비워 둔다
+    { x: sign.x - 70, y: sign.y - 70, w: 140, h: 160 },
     ...fences.map((f) => ({ x: f.x - 10, y: f.y - 30, w: f.w + 20, h: f.h + 40 })),
   ];
   const free = (x: number, y: number) => !blockers.some((b) => inRect(x, y, b));

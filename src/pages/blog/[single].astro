@@ -2,6 +2,8 @@
 import Base from "@/layouts/Base.astro";
 import PostSingle from "@/layouts/PostSingle.astro";
 import { getSinglePage } from "@/lib/contentParser.astro";
+import { getImage } from "astro:assets";
+import type { ImageMetadata } from "astro";
 
 export async function getStaticPaths() {
   const BLOG_FOLDER = "blog";
@@ -18,13 +20,20 @@ export async function getStaticPaths() {
 
 const { post } = Astro.props;
 const { title, meta_title, description, image } = post.data;
+// 썸네일이 글 폴더 그림(/src/...)이면 빌드된 그림 주소로 바꿔 링크 미리보기(og:image)에 쓴다
+const srcImages = import.meta.glob<{ default: ImageMetadata }>("/src/content/blog/**/*.{jpeg,jpg,png,gif,webp}");
+const ogImage = image?.startsWith("/src/")
+  ? srcImages[image]
+    ? (await getImage({ src: (await srcImages[image]()).default, width: 1200, format: "png" })).src
+    : undefined
+  : image;
 ---
 
 <Base
   title={title}
   meta_title={meta_title}
   description={description}
-  image={image}
+  image={ogImage}
 >
   <PostSingle post={post} />
 </Base>

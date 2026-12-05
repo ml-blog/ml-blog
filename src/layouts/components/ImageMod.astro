@@ -30,13 +30,18 @@ let {
   fit,
 } = Astro.props;
 
-src = `/public${src}`;
+// /src/... 는 글 폴더의 이미지 (예: /src/content/blog/<id>/img/그림.png), 나머지는 public/ 기준 주소
+const fromSrc = src.startsWith("/src/");
+if (!fromSrc) src = `/public${src}`;
 
 // SVG 는 변환하지 않고 그대로 쓴다
 if (src.endsWith(".svg")) format = "svg";
 
 // Glob pattern to load images from the /public/images folder
-const images = import.meta.glob("/public/images/**/*.{jpeg,jpg,png,gif,svg}");
+const images = {
+  ...import.meta.glob("/public/images/**/*.{jpeg,jpg,png,gif,svg,webp}"),
+  ...import.meta.glob("/src/content/blog/**/*.{jpeg,jpg,png,gif,svg,webp}"),
+};
 
 // Check if the source path is valid
 const isValidPath = images[src] ? true : false;
@@ -44,7 +49,7 @@ const isValidPath = images[src] ? true : false;
 // Log a warning message in red if the image is not found
 !isValidPath &&
   console.error(
-    `\x1b[31mImage not found - ${src}.\x1b[0m Make sure the image is in the /public/images folder.`,
+    `\x1b[31mImage not found - ${src}.\x1b[0m Make sure the image is in src/content/blog/<id>/img/ or public/images/.`,
   );
 ---
 

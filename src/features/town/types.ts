@@ -32,7 +32,6 @@ export type TownData = {
   likes: Record<string, number>;
   realtime: { supabaseUrl?: string; supabaseKey?: string };
   // 마을 안 글쓰기: 이 저장소에 바로 커밋한다. authUrl 이 있으면 "GitHub 로 로그인" 버튼을 쓴다
-  writing?: { repo: string; branch: string; authUrl?: string };
   // 실험실 의견 게시판 (giscus, features.json 의 comments 설정)
   comments?: { repo: string; repoId: string; category: string; categoryId: string; lang: string };
 };

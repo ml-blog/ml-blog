@@ -4,6 +4,7 @@
 
 | 파일 | 하는 일 |
 | --- | --- |
+| `_template/post.md` | 새 참여자 글 폴더에 넣을 글 템플릿 원본 |
 | `profile.json` | Town(마을)에서 보이는 내 캐릭터 색, 연구실 색, 인사말, 요즘 읽는 논문 |
 | `lab.ts` | (선택) Town 안 내 연구실 꾸미기: 벽·바닥 색, 가구 배치, 직접 그리기 |
 | `theme.css` | (선택) 내 About 페이지와 내 글에만 적용되는 스타일 |
@@ -11,58 +12,30 @@
 
 이름, 소개, 프로필 사진, 음악 주소, SNS는 `src/content/authors/<id>.md`에 둡니다.
 
-## Papers에서 바로 쓰기 (GitHub 로그인)
+## 논문 리뷰 올리기
 
-**Papers** 페이지 위쪽의 **✍️ 글쓰기** 버튼을 누르고 GitHub 로 로그인하면, 파일을 고치지 않고도 바로 할 수 있습니다.
-
-| 탭 | 저장되는 파일 |
-| --- | --- |
-| 📄 논문 리뷰 | `src/content/blog/<참여자 id>/<글 주소>.md` (새 파일) |
-| 📌 이번 주 논문 | `src/content/homepage/-index.md` 의 `this_week` |
-| 🙋 내 프로필 | `src/content/authors/<GitHub 아이디>.md`, `src/participants/<GitHub 아이디>/profile.json` |
-
-저장하면 저장소 `main` 에 바로 커밋되고, GitHub Actions 가 사이트를 다시 배포합니다(1분쯤). 마을은 배포가 끝나면 1분 안에 새로고침 없이 새 글·논문 수·게시판을 바꿔 보여 줍니다(`/town-posts.json` 을 1분마다 확인).
-
-- 글을 올리려면 GitHub 계정이 이 저장소의 **협업자(Collaborator)** 여야 합니다. 저장소 Settings → Collaborators 에서 추가합니다.
-- 처음 프로필을 등록하면 참여자 id 는 GitHub 아이디(소문자)가 되고, 배포 뒤 새로고침하면 마을에 내 연구실이 생깁니다.
-- 이미지를 넣은 글은 `/admin/` (Sveltia CMS) 에서 씁니다.
-
-### 로그인 방법
-
-- **토큰 (지금 바로)**: [토큰 만들기](https://github.com/settings/personal-access-tokens/new) → Repository access 에서 이 저장소만 고르고, Repository permissions 의 **Contents** 를 **Read and write** 로 정해 만든 토큰을 로그인 창에 붙여 넣습니다. 토큰은 그 브라우저에만 저장됩니다.
-- **"GitHub 로 로그인" 버튼 (설정 필요)**: GitHub Pages 는 로그인 처리를 못 하므로 작은 인증 서버가 필요합니다.
-  1. GitHub → Settings → Developer settings → **OAuth Apps** → New OAuth App 을 만듭니다. Homepage URL 은 사이트 주소, Authorization callback URL 은 아래 2번 Worker 주소 + `/callback`.
-  2. [sveltia-cms-auth](https://github.com/sveltia/sveltia-cms-auth) 를 Cloudflare Workers(무료)에 배포하고, 1번의 Client ID·Client Secret 을 Worker 환경 변수 `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` 에, 허용할 사이트 도메인을 `ALLOWED_DOMAINS` 에 넣습니다.
-  3. `src/config/features.json` 의 `writing.auth_url` 에 Worker 주소를 적습니다. 같은 주소를 `public/admin/config.yml` 의 `backend.base_url` 에 적으면 `/admin/` 도 같은 버튼으로 로그인합니다.
-
-글쓰기를 끄려면 `features.json` 의 `writing.enable` 을 `false` 로 둡니다.
+글 쓰는 법은 저장소 맨 위 [README](../../README.md)에 있습니다. 내 글 폴더는 `src/content/blog/<참여자 id>/`이고, 그 안의 `_template.md`를 복사해서 씁니다.
 
 ## 새 참여자 추가
 
-Papers 글쓰기의 **🙋 내 프로필** 탭을 쓰면 아래 과정이 자동으로 됩니다. 직접 하려면:
-
 1. `src/content/authors/<id>.md`를 만듭니다. 기존 파일을 복사하면 됩니다.
 2. `_template` 폴더를 `<id>` 이름으로 복사하고 `profile.json`과 `lab.ts`를 고칩니다.
+3. 글 폴더 `src/content/blog/<id>/`를 만들고 `_template/post.md`를 `_template.md`로 복사한 뒤 `author:`를 `<id>`로 바꿉니다.
 
 `profile.json`이 없거나 일부 항목이 비어 있어도 괜찮습니다. 빈 항목은 id에서 정해지는 기본 모습으로 채워집니다.
 
 ## profile.json 항목
 
 - `greeting`: 마을에서 말을 걸면 하는 인사말
+- `joined`: 처음 등록한 날 (`YYYY-MM-DD`). 마을 연구실이 이 순서로 놓여서 새 연구실은 아래쪽 줄 맨 끝에 생깁니다.
 - `now_reading`: 요즘 읽는 논문
-- `avatar`: 마을 캐릭터 모습. 비운 항목은 id에서 정해지는 기본값이 쓰입니다.
-  - 이 모습이 그대로 **프로필 사진**이 됩니다 (홈, About, 작성자 페이지, 마을 집 카드). 이미지 주소는 `/avatars/<id>.svg`.
-  - `preset`: 미리 만든 캐릭터 중 하나로 시작합니다. 아래 항목을 같이 적으면 그 부분만 바뀝니다.
-    `scholar`(학자) · `hacker`(해커) · `dreamer`(몽상가) · `explorer`(탐험가) · `thinker`(사색가) · `nightowl`(올빼미) · `tinkerer`(발명가) · `cool`(쿨가이) · `sunny`(햇살) · `bookworm`(책벌레) · `kitty`(고양이) · `professor`(교수님) · `musician`(음악가) · `sleepy`(잠꾸러기) · `engineer`(엔지니어) · `rookie`(새내기).
-    후보 그림은 `/avatars/<preset>.svg`에서 볼 수 있고, Papers 글쓰기의 **🙋 내 프로필** 탭에서 골라도 됩니다. 고른 캐릭터는 마을의 내 캐릭터에도 입혀집니다.
-  - `hair`: `short`(짧은 머리) | `side`(옆가르마) | `bun`(똥머리) | `long`(긴 머리) | `fluffy`(곱슬)
-  - `hair_color`: 머리 색 (`#rrggbb`). 마을 편집기 색: 검정 `#2a2426` · 갈색 `#5a3a26` · 밝은 갈색 `#8a5a34` · 금발 `#e2b86a`
-  - `glasses`: `none` | `round` | `square` | `thin` | `sun`(선글라스)
-  - `hat`: `none` | `headphones` | `cap` | `beanie` | `cat`(고양이 귀) | `goggles`
-  - `outfit`: `labcoat`(실험복) | `hoodie` | `sweater` | `jacket` | `cardigan`
-  - `face`: `basic`(기본) | `happy`(신남) | `focus`(집중) | `think`(고민) | `idea`(깨달음) | `sleepy`(졸림)
-  - `color`: 의상 색 (`#rrggbb`). 실험복이면 안에 입은 옷 색. 마을 편집기 색: 파랑 `#4f6fb0` · 초록 `#55a07a` · 노랑 `#e5b93a` · 분홍 `#e0607e` · 보라 `#8f7bc8` · 먹색 `#3a3f4a`
-  - 색은 위 목록이 아니어도 `#rrggbb` 형식이면 무엇이든 됩니다.
+- `avatar`: 프로필 사진이자 마을 캐릭터. **그림 후보(`preset`)와 배경색(`background`)만** 고릅니다 (옷·머리 꾸미기는 없어요).
+  - 이 그림이 그대로 **프로필 사진**이 됩니다 (홈, About, 작성자 페이지, 마을 집 카드).
+  - `preset`: 그림 캐릭터 후보. 안 적으면 id로 정해지는 후보가 쓰입니다.
+    `researcher`(연구원) · `musician`(음악가) · `scholar`(모범생) · `clip`(머리핀) · `hacker`(해커) · `artist`(예술가) · `student`(학생) · `scientist`(과학자) · `traveler`(여행자) · `analyst`(분석가) · `engineer`(엔지니어) · `thinker`(사색가) · `sporty`(활동가) · `explorer`(탐험가) · `reader`(독서가) · `barista`(커피 한 잔).
+  - `background`: 캐릭터 뒤 동그란 배경색. 배경 후보 id(`rose` `peach` `cream` `pink` `lavender` `sky` `mint` `gray`)나 `"#rrggbb"`. 안 적으면 후보의 기본 배경 (색 코드는 저장소 `README.md`의 "배경색 고르기").
+  - 후보 그림은 `src/avatars/<preset>.png`에 있습니다. 새 후보를 만들려면 저장소 `README.md`의 "새 아바타 만들기"(`src/avatars/avatar-generation-kit/`)를 보세요.
+- 직접 만든 캐릭터 그림(선택): `avatar.png`(앞모습 상반신)를 이 폴더에 넣고 `python3 scripts/avatarSheet.py --person <id>`를 실행하면 프로필 사진과 마을 캐릭터가 그 그림이 됩니다. `avatar`보다 먼저 쓰여요.
 - `lab.color`: 내 연구실 건물 색 (`#rrggbb`). 연구실에 들어가면 내가 쓴 글이 벽에 붙어 있어요.
 
 VS Code에서 열면 첫 줄의 `$schema` 덕분에 항목 자동완성과 검사가 됩니다. 이 기능은 `pnpm dev`를 한 번 실행한 뒤부터 동작합니다.

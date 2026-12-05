@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "logical_pixels": 64,
+  "output_pixels": 256,
+  "circle_inset": 0,
+  "palette": ["#403635", "#604A43", "#89664F", "#F5D5BB", "#E9DFD7", "#E5DFF0", "#DDEAE2", "#DFE7F2", "#F3DFE5", "#F3E8D2"],
+  "reference": "reference.jpg"
+}

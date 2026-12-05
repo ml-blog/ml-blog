@@ -1,5 +1,5 @@
 ---
-import { firstImage } from "@/features/cover-image/first-image";
+import { firstImage } from "@/lib/firstImage";
 import { extractHashtags } from "@/features/hashtag/extract";
 import {
   getCollection,
@@ -47,8 +47,14 @@ export const getSinglePage = async <C extends CollectionKey>(
         ...extractHashtags(page.body),
       ]);
       page.data.tags = [...merged];
-      // 대표 이미지가 없으면 본문 첫 이미지를 쓴다 (카드·글 머리 공통)
-      page.data.image ??= firstImage(page.body);
+      // 썸네일 (카드·링크 미리보기): thumbnail → 예전 이름 image → 본문 첫 그림 순. 글 본문의 그림은 제자리에 그대로 둔다
+      page.data.image = page.data.thumbnail ?? page.data.image ?? firstImage(page.body);
+      // ./img/그림.png 처럼 글 기준 상대 경로면 저장소 기준 경로(/src/content/blog/<id>/img/그림.png)로 바꾼다 (ImageMod 가 읽는다)
+      const img: string | undefined = page.data.image;
+      if (img && !/^(\/|https?:)/.test(img) && page.filePath) {
+        const dir = page.filePath.replace(/[^/]*$/, "");
+        page.data.image = "/" + new URL(img, `file:///${dir}`).pathname.replace(/^\/+/, "");
+      }
     }
   }
   return allPages;

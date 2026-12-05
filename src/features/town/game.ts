@@ -1,18 +1,21 @@
 import {
-  COLORS,
-  TOWN_ME_KEY,
-  FACES,
-  HAIRS,
-  HATS,
-  LABELS,
-  OUTFITS,
+  BACKGROUNDS,
   cleanLook,
+  profileLook,
+  presetLook,
+  presetPhotoUrl,
+  photoUrl,
+  whenPictureReady,
+  pictureOf,
+  PRESET_IDS,
+  AVATAR_PRESETS,
   drawPerson,
-  lookFromSeed,
-  previewUrl,
+  shade,
   randomLook,
+  presetFromSeed,
   type Look,
-  avatarDataUrl,
+  setHiResDraw,
+  TOWN_ME_KEY,
 } from "./avatar";
 import {
   FONT,
@@ -35,6 +38,7 @@ import {
   drawWallPaper,
   renderBackground,
   renderRoom,
+  drawRoomLabels,
 } from "./draw";
 import { buildExp, buildLab, buildLibrary, type Room } from "./interior";
 import { connectPresence, type PeerState, type Presence } from "./presence";
@@ -77,7 +81,7 @@ const day = (iso: string) => iso.slice(0, 10).replaceAll("-", ".");
 
 function loadMe() {
   // 이름·모습은 브라우저에 기억하고, id 는 탭마다 따로 둔다 (같은 브라우저의 두 탭도 서로 보이게)
-  let saved: { name?: string; look?: unknown } = {};
+  let saved: { name?: string; look?: unknown; v?: number } = {};
   try {
     saved = JSON.parse(localStorage.getItem(ME_KEY) ?? "{}") ?? {};
   } catch {}
@@ -89,9 +93,11 @@ function loadMe() {
   const me = {
     id,
     name: saved.name || `손님-${id.slice(0, 4)}`,
-    look: cleanLook(saved.look, randomLook()),
+    // v2 부터 손님 기본 모습은 그림 캐릭터. 예전에 저장된 픽셀 모습(직접 꾸민 표시 없음)은 그림 캐릭터로 바꾼다
+    // 저장된 후보·배경만 쓴다 (예전 픽셀 모습·직접 만든 그림 표시는 버리고 무작위 후보)
+    look: (({ own, ...look }) => look)(cleanLook(saved.look, randomLook())),
   };
-  localStorage.setItem(ME_KEY, JSON.stringify({ name: me.name, look: me.look }));
+  localStorage.setItem(ME_KEY, JSON.stringify({ name: me.name, look: me.look, v: 2 }));
   return me;
 }
 const readJson = <V>(key: string): Record<string, V> => {
@@ -135,8 +141,9 @@ export function mountTown(root: HTMLElement): () => void {
   const mctx = mini.getContext("2d")!;
 
   // 픽셀 느낌: 월드는 PIX 배 작은 캔버스에 그린 뒤 계단 현상 그대로 확대한다.
-  // 글자는 작게 그리면 읽을 수 없으니, 월드에서 그린 글자는 모아 두었다가 원래 해상도로 덧그린다.
-  const PIX = 2;
+  // PIX = 1 이면 월드 한 픽셀 = 화면 1px 로, 캐릭터 그림(한 칸 = 1px)과 해상도가 같다.
+  // 글자·캐릭터 그림은 모아 두었다가 원래 해상도로 덧그린다.
+  const PIX = 1;
   const low = document.createElement("canvas");
   const lctx = low.getContext("2d")!;
   type QueuedText = { m: DOMMatrix; font: string; fill: CanvasRenderingContext2D["fillStyle"]; align: CanvasTextAlign; base: CanvasTextBaseline; alpha: number; text: string; x: number; y: number; max?: number };
@@ -144,6 +151,14 @@ export function mountTown(root: HTMLElement): () => void {
   lctx.fillText = (text: string, x: number, y: number, max?: number) => {
     textQueue.push({ m: lctx.getTransform(), font: lctx.font, fill: lctx.fillStyle, align: lctx.textAlign, base: lctx.textBaseline, alpha: lctx.globalAlpha, text, x, y, max });
   };
+  // 캐릭터 그림도 글자처럼 모았다가 원래 해상도로 덧그린다 (저해상도 층에 그리면 픽셀이 반으로 줄어든다)
+  type QueuedSprite = { m: DOMMatrix; alpha: number; args: [CanvasImageSource, number, number, number, number, number, number, number, number] };
+  const spriteQueue: QueuedSprite[] = [];
+  setHiResDraw((c, img, ...rest) => {
+    if (c !== lctx) return false;
+    spriteQueue.push({ m: lctx.getTransform(), alpha: lctx.globalAlpha, args: [img, ...rest] });
+    return true;
+  });
   const panel = root.querySelector<HTMLElement>("[data-town-panel]")!;
   const statusEl = root.querySelector<HTMLElement>("[data-town-status]")!;
   const search = root.querySelector<HTMLInputElement>("[data-town-search]")!;
@@ -156,7 +171,7 @@ export function mountTown(root: HTMLElement): () => void {
   // 마을에서 방금 올려 아직 배포되지 않은 글 (배포된 목록에 나타나면 지운다)
   const pendingIds = new Set<string>();
   const paintEditBtn = () => {
-    editBtn.style.background = `${me.look.color} url(${previewUrl(me.look, "head", 1)}) center 30% / 130% no-repeat`;
+    editBtn.style.background = `${pictureOf(me.look).bg} url(${photoUrl(me.look)}) center / cover no-repeat`;
   };
   nameInput.value = me.name;
   paintEditBtn();
@@ -201,7 +216,7 @@ export function mountTown(root: HTMLElement): () => void {
         authorId: a.id,
         name: a.name,
         // src/participants/<id>/profile.json 의 avatar, 비어 있으면 id 로 정해지는 기본값
-        look: cleanLook(a.look, lookFromSeed(a.id)),
+        look: profileLook(a.look, a.id),
         greeting: a.greeting,
         home,
         x: home.x,
@@ -311,11 +326,14 @@ export function mountTown(root: HTMLElement): () => void {
   // 사람·연구실에 다가갔을 때 함께 쓰는 프로필 카드
   const profileCard = (a: TownAuthor, kicker: string, quote?: string) => `<div class="town-house">
       <a class="town-house-photo" href="${a.url}" aria-label="${esc(a.name)} 프로필">${
-        `<img src="${avatarDataUrl(cleanLook(a.look, lookFromSeed(a.id)))}" alt="" />`
+        (() => {
+          const pic = pictureOf(profileLook(a.look, a.id));
+          return `<img src="${pic.photo}" alt="" style="background:${pic.bg}" />`;
+        })()
       }</a>
       <div class="town-house-body">
         ${kicker ? `<p class="town-panel-kicker">${esc(kicker)}</p>` : ""}
-        <p class="town-panel-title"><a href="${a.url}">${esc(a.name)}</a></p>
+        <p class="town-panel-title brand-name"><a href="${a.url}">${esc(a.name)}</a></p>
         ${quote ? `<p class="town-panel-text">“${esc(quote)}”</p>` : a.description ? `<p class="town-panel-text">${esc(a.description)}</p>` : ""}
         ${a.nowReading ? `<p class="town-house-reading">📖 요즘 읽는 중 · ${esc(a.nowReading)}</p>` : ""}
       </div>
@@ -712,7 +730,7 @@ export function mountTown(root: HTMLElement): () => void {
   emoteBtns.forEach((b) => b.addEventListener("click", onEmoteClick));
 
   // ---------- 이름·캐릭터 색 ----------
-  const saveMe = () => localStorage.setItem(ME_KEY, JSON.stringify({ name: me.name, look: me.look }));
+  const saveMe = () => localStorage.setItem(ME_KEY, JSON.stringify({ name: me.name, look: me.look, v: 2 }));
   const onName = () => {
     me.name = nameInput.value.trim().slice(0, 12) || me.name;
     saveMe();
@@ -720,44 +738,52 @@ export function mountTown(root: HTMLElement): () => void {
   };
   nameInput.addEventListener("change", onName);
 
-  // 꾸미기 창: 항목마다 그 모습을 미리 그려서 고르게 한다
-  type Part = "hair" | "hairColor" | "glasses" | "hat" | "outfit" | "face" | "color";
-  const SECTIONS: { key: Part; title: string; options: readonly string[]; crop: "head" | "body" | null }[] = [
-    { key: "hair", title: "헤어", options: HAIRS, crop: "head" },
-    { key: "face", title: "표정", options: FACES, crop: "head" },
-    { key: "hat", title: "모자", options: HATS, crop: "head" },
-    { key: "outfit", title: "의상", options: OUTFITS, crop: "body" },
-    { key: "color", title: "색", options: COLORS, crop: null },
-  ];
-  const optLabel = (key: Part, v: string) =>
-    key === "hair" || key === "glasses" || key === "hat" || key === "outfit" || key === "face"
-      ? (LABELS[key] as Record<string, string>)[v]
-      : v;
+  // 꾸미기 창: 그림 캐릭터 중 하나와 배경색을 고른다 (옷·머리 꾸미기는 없다)
   const renderEditor = () => {
+    const row = (title: string, body: string) => `<div class="town-editor-row"><span>${title}</span><div>${body}</div></div>`;
     editor.querySelector("[data-town-options]")!.innerHTML =
-      `<img class="town-editor-preview" src="${previewUrl(me.look, "full", 4)}" alt="내 캐릭터 미리보기" />
-      <div class="town-editor-parts">${SECTIONS.map(
-        (sec) => `<div class="town-editor-row"><span>${sec.title}</span><div>${sec.options
-          .map((v) => {
-            const on = me.look[sec.key] === v;
-            const attrs = `type="button" data-part="${sec.key}" data-value="${v}" aria-pressed="${on}" title="${esc(optLabel(sec.key, v))}" aria-label="${esc(optLabel(sec.key, v))}"`;
-            return sec.crop
-              ? `<button ${attrs} class="town-part"><img src="${previewUrl({ ...me.look, [sec.key]: v }, sec.crop)}" alt="" /></button>`
-              : `<button ${attrs} class="town-swatch" style="background:${v}"></button>`;
-          })
-          .join("")}</div></div>`,
-      ).join("")}</div>`;
+      `<img class="town-editor-preview" src="${photoUrl(me.look)}" style="background:${pictureOf(me.look)?.bg ?? "transparent"}" alt="내 캐릭터 미리보기" />
+      <div class="town-editor-parts">${row(
+        "캐릭터",
+        PRESET_IDS.map((id) => {
+          const on = me.look.preset === id;
+          const label = esc(AVATAR_PRESETS[id].name);
+          return `<button type="button" data-preset="${id}" aria-pressed="${on}" title="${label}" aria-label="${label}" class="town-part"><img src="${presetPhotoUrl(id)}" style="background:${pictureOf(me.look)?.bg ?? AVATAR_PRESETS[id].bg}" alt="" /></button>`;
+        }).join(""),
+      )}${row(
+        "배경",
+        BACKGROUNDS.map(
+          (b) => `<button type="button" data-bg="${b.color}" aria-pressed="${pictureOf(me.look)?.bg === b.color}" title="${esc(b.name)}" aria-label="${esc(b.name)}" class="town-swatch" style="background:${b.color}"></button>`,
+        ).join(""),
+      )}</div>`;
+    whenPictureReady(me.look, () => {
+      renderEditor();
+      paintEditBtn();
+    });
   };
   const setEditor = (open: boolean) => {
     editor.hidden = !open;
     editBtn.setAttribute("aria-expanded", String(open));
-    if (open) renderEditor();
+    if (open) {
+      renderEditor();
+      // 창 왼쪽 밖으로 나가면 안으로 당긴다
+      editor.style.right = "0px";
+      const left = editor.getBoundingClientRect().left;
+      if (left < 8) editor.style.right = `${left - 8}px`;
+    }
   };
   const onEditClick = () => setEditor(editor.hasAttribute("hidden"));
   const onEditorClick = (ev: Event) => {
-    const el = (ev.target as HTMLElement).closest<HTMLElement>("[data-part]");
-    if (!el) return;
-    me.look = cleanLook({ ...me.look, [el.dataset.part!]: el.dataset.value }, me.look);
+    const pre = (ev.target as HTMLElement).closest<HTMLElement>("[data-preset]");
+    const bgBtn = (ev.target as HTMLElement).closest<HTMLElement>("[data-bg]");
+    // 캐릭터를 바꿔도 고른 배경은 그대로
+    if (pre)
+      me.look = {
+        ...presetLook(pre.dataset.preset as (typeof PRESET_IDS)[number]),
+        ...(me.look.bg ? { bg: me.look.bg } : {}),
+      };
+    else if (bgBtn) me.look = { ...me.look, bg: bgBtn.dataset.bg };
+    else return;
     saveMe();
     broadcast(true);
     paintEditBtn();
@@ -857,7 +883,7 @@ export function mountTown(root: HTMLElement): () => void {
     }
     const prev = peers.get(s.id);
     s.name = String(s.name ?? "손님").slice(0, 12);
-    s.look = cleanLook(s.look, prev?.look ?? lookFromSeed(String(s.id)));
+    s.look = s.look ? cleanLook(s.look, prev?.look ?? presetFromSeed(String(s.id))) : (prev?.look ?? presetFromSeed(String(s.id)));
     peers.set(s.id, { ...s, rx: prev?.rx ?? s.x, ry: prev?.ry ?? s.y, seen: performance.now() });
   }).then((p) => {
     if (!alive) return p.close();
@@ -920,7 +946,9 @@ export function mountTown(root: HTMLElement): () => void {
       const j = (await res.json()) as { posts: TownPost[]; thisWeek?: TownData["thisWeek"] };
       if (!alive) return;
       addPosts(j.posts);
-      if (j.thisWeek?.paper && j.thisWeek.paper !== data.thisWeek?.paper) setThisWeek(j.thisWeek);
+      // 제목·발표자·날짜·링크 중 하나라도 바뀌면 게시판을 바꾼다 (알림은 논문이 바뀔 때만)
+      if (JSON.stringify(j.thisWeek ?? null) !== JSON.stringify(data.thisWeek ?? null))
+        setThisWeek(j.thisWeek, j.thisWeek?.paper !== data.thisWeek?.paper);
     } catch {
       /* 오프라인이면 다음에 */
     }
@@ -1041,6 +1069,50 @@ export function mountTown(root: HTMLElement): () => void {
   const focused = (pred: (f: Interactable) => boolean) => !!focus && !isNpc(focus) && pred(focus);
   const samePeers = () => [...peers.values()].filter((p) => (p.scene ?? "town") === sceneId());
 
+  // 미리 그려 둔 바닥 그림은 부드럽게 줄여서 놓는다. 그냥 줄이면(최근접) 가는 선과 글자가
+  // 띄엄띄엄 깨져서 매 프레임 그리는 건물·나무보다 훨씬 거칠어 보인다.
+  const drawBackdrop = (img: HTMLCanvasElement) => {
+    lctx.imageSmoothingEnabled = true;
+    lctx.imageSmoothingQuality = "high";
+    lctx.drawImage(img, 0, 0);
+    lctx.imageSmoothingEnabled = false;
+  };
+
+  // 저해상도 층을 그대로 확대해 화면에 올리고, 그 층에 쌓인 월드 글자를 선명하게 덧그린 뒤 층을 비운다
+  const upText = () => new DOMMatrix().scale(PIX * dpr, PIX * dpr);
+  const flushLayer = (op: GlobalCompositeOperation = "source-over") => {
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalCompositeOperation = op;
+    if (low.width && low.height) ctx.drawImage(low, 0, 0, low.width * PIX * dpr, low.height * PIX * dpr);
+    ctx.globalCompositeOperation = "source-over";
+    const up = upText();
+    for (const q of spriteQueue) {
+      ctx.setTransform(up.multiply(q.m));
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalAlpha = q.alpha;
+      ctx.drawImage(...q.args);
+    }
+    ctx.globalAlpha = 1;
+    spriteQueue.length = 0;
+    for (const q of textQueue) {
+      ctx.setTransform(up.multiply(q.m));
+      ctx.font = q.font;
+      ctx.fillStyle = q.fill;
+      ctx.textAlign = q.align;
+      ctx.textBaseline = q.base;
+      ctx.globalAlpha = q.alpha;
+      ctx.fillText(q.text, q.x, q.y, q.max);
+    }
+    ctx.restore();
+    textQueue.length = 0;
+    lctx.save();
+    lctx.setTransform(1, 0, 0, 1, 0, 0);
+    lctx.clearRect(0, 0, low.width, low.height);
+    lctx.restore();
+  };
+
   const draw = (t: number, now: number) => {
     const { cx, cy, z } = camera();
     // 카메라를 저해상도 픽셀 단위로 맞춰 움직일 때 지글거리지 않게 한다
@@ -1048,6 +1120,7 @@ export function mountTown(root: HTMLElement): () => void {
     const oy = (Math.round((cy * z) / PIX) * PIX) / z;
     const g = lctx;
     textQueue.length = 0;
+    spriteQueue.length = 0;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = room ? "#3b2d26" : "#8cc46a";
     g.fillRect(0, 0, low.width, low.height);
@@ -1062,7 +1135,8 @@ export function mountTown(root: HTMLElement): () => void {
     if (room) {
       const r = room;
       const boardMemos = r.kind === "lab" && r.author ? loadMemosCached(r.author.id) : [];
-      g.drawImage(roomBg!, 0, 0);
+      drawBackdrop(roomBg!);
+      drawRoomLabels(g, r);
       for (const wp of r.papers)
         list.push({
           y: 0,
@@ -1085,7 +1159,7 @@ export function mountTown(root: HTMLElement): () => void {
         list.push({ y: f.rect.y + f.rect.h, fn: () => drawItem(g, f, r, { night: phase.night, t, focused: isFocus, memos: f.type === "whiteboard" ? boardMemos : undefined }) });
       }
     } else {
-      g.drawImage(bg, 0, 0);
+      drawBackdrop(bg);
       drawDuck(g, world.pond, t);
       for (const b of world.buildings) {
         const isFocus = focused((f) => f.kind === "building" && f.building === b);
@@ -1115,15 +1189,22 @@ export function mountTown(root: HTMLElement): () => void {
       y: sitting ? (sitting.z ?? sitting.y) : player.y,
       fn: () => drawPerson(g, player.x, player.y, me.look, player.moving, t, player.dir, { sit: !!sitting, seed: me.id }),
     });
-    list.sort((a, b) => a.y - b.y).forEach((d) => d.fn());
+    // 깊이 순서대로 그리다가 글자가 쌓이면 지금까지 그린 층을 먼저 화면에 올리고 글자를 얹는다.
+    // 그래야 게시판 앞에 선 캐릭터가 게시판 글씨를 가린다.
+    for (const d of list.sort((a, b) => a.y - b.y)) {
+      if (textQueue.length || spriteQueue.length) flushLayer();
+      d.fn();
+    }
 
     // 밤/저녁 색
     if (phase.overlay && !room) {
+      flushLayer(); // 앞의 모든 층(글자 포함) 위에 색을 덮는다
       g.fillStyle = phase.overlay;
       g.fillRect(ox - 4, oy - 4, vw / z + 8, vh / z + 8);
     }
     if (phase.night && !room) {
-      g.globalCompositeOperation = "lighter";
+      flushLayer();
+      // 빈 층에 가로등 빛을 그려 화면에 더한다(lighter)
       for (const l of world.lamps) {
         const glow = g.createRadialGradient(l.x, l.y - 50, 2, l.x, l.y - 50, 90);
         glow.addColorStop(0, "rgba(255,220,140,0.45)");
@@ -1131,27 +1212,12 @@ export function mountTown(root: HTMLElement): () => void {
         g.fillStyle = glow;
         g.fillRect(l.x - 90, l.y - 140, 180, 180);
       }
-      g.globalCompositeOperation = "source-over";
+      g.restore();
+      flushLayer("lighter");
+    } else {
+      g.restore();
+      flushLayer();
     }
-
-    g.restore();
-
-    // 저해상도 월드를 그대로 확대 → 월드 글자를 선명하게 덧그림
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(low, 0, 0, low.width * PIX * dpr, low.height * PIX * dpr);
-    const up = new DOMMatrix().scale(PIX * dpr, PIX * dpr);
-    for (const q of textQueue) {
-      ctx.setTransform(up.multiply(q.m));
-      ctx.font = q.font;
-      ctx.fillStyle = q.fill;
-      ctx.textAlign = q.align;
-      ctx.textBaseline = q.base;
-      ctx.globalAlpha = q.alpha;
-      ctx.fillText(q.text, q.x, q.y, q.max);
-    }
-    ctx.restore();
 
     ctx.save();
     ctx.scale(z, z);
@@ -1204,7 +1270,7 @@ export function mountTown(root: HTMLElement): () => void {
 
     if (!room) drawMinimap(cx, cy);
     const icon = room ? (room.kind === "library" ? "📚" : room.kind === "exp" ? "🧪" : "🔬") : "";
-    statusEl.textContent = `${room ? `${icon} ${room.title} · ` : ""}${phase.label} · 📄 논문 ${data.posts.length}편 · 접속 ${peers.size + 1}명${presence?.mode === "local" ? " (이 브라우저)" : presence ? " (온라인)" : ""}`;
+    statusEl.textContent = `${room ? `${icon} ${room.title} · ` : ""}${phase.label} · 📄 논문 ${data.posts.length}편 · 접속 ${peers.size + 1}명${presence && presence.mode !== "local" ? " (온라인)" : ""}`;
   };
 
   const drawMinimap = (cx: number, cy: number) => {
@@ -1245,7 +1311,7 @@ export function mountTown(root: HTMLElement): () => void {
       mctx.fill();
     };
     for (const n of npcs) dot(n.x, n.y, "#ffffff", 2.5);
-    for (const pr of samePeers()) dot(pr.rx, pr.ry, pr.look.color, 2.5);
+    for (const pr of samePeers()) dot(pr.rx, pr.ry, shade(pictureOf(pr.look).bg, -0.35), 2.5);
     dot(player.x, player.y, "#3b2d26", 3.5);
   };
 

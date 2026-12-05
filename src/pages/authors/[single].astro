@@ -3,6 +3,7 @@ import AuthorAvatar from "@/components/AuthorAvatar.astro";
 import BlogCard from "@/components/BlogCard.astro";
 import ParticipantTheme from "@/components/ParticipantTheme.astro";
 import Social from "@/components/Social.astro";
+import { withEmail } from "@/lib/socialIcon";
 import FeatureSlot from "@/features/FeatureSlot.astro";
 import Base from "@/layouts/Base.astro";
 import { getAuthors } from "@/lib/authors";
@@ -19,7 +20,8 @@ export async function getStaticPaths() {
 }
 
 const { author } = Astro.props;
-const { title, social, meta_title, description, image, features } = author.data;
+const { title, meta_title, description, image, features } = author.data;
+const social = withEmail(author.data.social, author.data.email);
 const { Content } = await render(author);
 
 const posts = await getSinglePage("blog");
@@ -32,20 +34,20 @@ const mine = sortByDate(posts.filter((post) => post.data.author === author.id));
     <div class="container">
       <div class="row justify-center border-b border-border pb-14 dark:border-darkmode-border">
         <div class="text-center lg:col-6">
-          <AuthorAvatar id={author.id} name={title} class="mx-auto mb-8 h-40 w-40" />
-          <h1 class="h3 mb-2">{title}</h1>
+          <AuthorAvatar id={author.id} name={title} class="mx-auto mb-8 h-[192px] w-[192px]" />
+          <h1 class="brand-title h3 mb-2">{title}</h1>
           {description && <p class="mb-6 text-text-light">{description}</p>}
           <div class="content mb-6">
             <Content />
           </div>
-          {social && <Social source={social} className="social-icons" />}
+          {social.length > 0 && <Social source={social} className="social-icons" />}
           <FeatureSlot name="profile" author={author} participant={author.id} personal={features} />
         </div>
       </div>
 
       <div class="pb-16 pt-14">
         <div class="mb-10 flex items-baseline justify-between">
-          <h2 class="h4">{title}의 논문 리뷰 ({mine.length})</h2>
+          <h2 class="brand-title h4">{title}의 논문 리뷰 ({mine.length})</h2>
           <a class="text-sm underline" href={`/blog/author/${author.id}`}>Papers에서 보기</a>
         </div>
         <div class="row">

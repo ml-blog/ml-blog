@@ -15,7 +15,6 @@ import rehypeKatex from "rehype-katex";
 import remarkHashtag from "./src/features/hashtag/remark-hashtag.mjs";
 import rehypeExternalLinks from "./src/features/external-links/rehype-external-links.mjs";
 import rehypeFigure from "./src/features/image-zoom/rehype-figure.mjs";
-import remarkCover from "./src/features/cover-image/remark-cover.mjs";
 import theme from "./src/config/theme.json";
 
 
@@ -93,7 +92,6 @@ export default defineConfig({
         [remarkCollapse, { test: "Table of contents" }],
         ...(features.math.enable ? [remarkMath] : []),
         ...(features.hashtag.enable ? [remarkHashtag] : []),
-        remarkCover,
       ],
       rehypePlugins: [
         ...(features.math.enable ? [rehypeKatex] : []),

@@ -21,7 +21,7 @@ export const toEmbed = (
   }
   if (host === "open.spotify.com") {
     const m = url.pathname.match(/\/(track|album|playlist|episode|artist)\/([A-Za-z0-9]+)/);
-    if (m) return { provider: "Spotify", height: m[1] === "track" ? 152 : 352, src: `https://open.spotify.com/embed/${m[1]}/${m[2]}` };
+    if (m) return { provider: "Spotify", height: m[1] === "track" || m[1] === "episode" ? 80 : 352, src: `https://open.spotify.com/embed/${m[1]}/${m[2]}` };
   }
   if (host === "soundcloud.com") {
     return {

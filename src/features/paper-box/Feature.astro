@@ -2,8 +2,10 @@
 import { FaArrowUpRightFromSquare, FaRegFileLines } from "react-icons/fa6";
 const { post } = Astro.props;
 const paper = post?.data?.paper;
+// 학회 이름에 연도가 들어 있으면 (예: "ICLR 2022") 연도는 따로 쓰지 않는다
+const venueHasYear = /\b(19|20)\d{2}\b/.test(paper?.venue ?? "");
 const meta = paper
-  ? [paper.authors, paper.venue, paper.year].filter(Boolean).join(" · ")
+  ? [paper.authors, paper.venue, venueHasYear ? undefined : paper.year].filter(Boolean).join(" · ")
   : "";
 const host = paper?.url ? new URL(paper.url).host.replace("www.", "") : "";
 ---
@@ -18,7 +20,7 @@ const host = paper?.url ? new URL(paper.url).host.replace("www.", "") : "";
             리뷰한 논문
           </p>
           <p class="mb-1 font-semibold text-text-dark dark:text-darkmode-text-dark">
-            {paper.title}
+            {paper.title ?? paper.url}
           </p>
           {meta && <p class="text-sm">{meta}</p>}
           {paper.url && (

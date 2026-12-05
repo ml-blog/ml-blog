@@ -1,18 +1,20 @@
 ---
 import AuthorAvatar from "./AuthorAvatar.astro";
 import Social from "./Social.astro";
+import { withEmail } from "@/lib/socialIcon";
 
 const { data } = Astro.props;
-const { title, social, description } = data.data;
+const { title, description, email } = data.data;
+const social = withEmail(data.data.social, email);
 ---
 
 <div class="h-full px-4 py-6 text-center break-keep">
-  <a href={`/authors/${data.id}`} class="mx-auto mb-6 block h-[120px] w-[120px]">
+  <a href={`/authors/${data.id}`} class="mx-auto mb-6 block h-[128px] w-[128px]">
     <AuthorAvatar id={data.id} name={title} class="h-full w-full" />
   </a>
-  <h4 class="mb-3">
+  <h4 class="brand-title mb-3">
     <a href={`/authors/${data.id}`}>{title}</a>
   </h4>
   {description && <p class="mb-4">{description}</p>}
-  {social && <Social source={social} className="social-icons" />}
+  {social.length > 0 && <Social source={social} className="social-icons" />}
 </div>

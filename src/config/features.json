@@ -1,10 +1,10 @@
 {
   "comments": {
     "enable": true,
-    "repo": "",
-    "repo_id": "",
-    "category": "Comments",
-    "category_id": "",
+    "repo": "ml-blog/ml-blog.github.io",
+    "repo_id": "R_kgDOWGuvJQ",
+    "category": "Announcements",
+    "category_id": "DIC_kwDOWGuvJc4DMs9y",
     "mapping": "pathname",
     "lang": "ko"
   },
@@ -51,7 +51,6 @@
   "writing": {
     "enable": true,
     "repo": "ml-blog/ml-blog.github.io",
-    "branch": "main",
-    "auth_url": ""
+    "branch": "main"
   }
 }

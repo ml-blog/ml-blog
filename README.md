@@ -1,1 +1,129 @@
 # ml-blog
+
+함께 읽은 머신러닝 논문을 정리하는 블로그입니다. 픽셀 마을(Town)에서 글을 둘러볼 수도 있어요.
+
+**사이트: https://ml-blog.github.io/**
+
+## 웹에서 쓰기 (Write)
+
+글쓰기·프로필 등록은 사이트의 **[Write](https://ml-blog.github.io/write/)** 화면에서 합니다. 파일을 직접 고칠 필요가 없어요.
+
+1. **저장소 권한 받기**: 관리자에게 GitHub 저장소 협업자(Collaborator)로 추가해 달라고 합니다.
+2. **토큰 만들기** (처음 한 번): [Fine-grained 토큰](https://github.com/settings/personal-access-tokens/new)을 만듭니다.
+   - Resource owner: `ml-blog`, Repository access: **Only select repositories** → `ml-blog/ml-blog.github.io`
+   - Repository permissions: **Contents → Read and write**
+3. **로그인**: Write 화면에 토큰을 붙여 넣습니다. 토큰은 내 브라우저에만 저장됩니다.
+
+| 탭 | 하는 일 |
+| --- | --- |
+| 🙋 프로필 등록 / 내 프로필 | 이름·한 줄 소개·인사말·음악·자기소개, 프로필 사진(아바타)과 배경색. 처음 저장하면 About과 마을 연구실에 내가 생깁니다 |
+| 📄 새 리뷰 | 논문 링크(arXiv·DOI)를 넣고 **링크로 채우기** → 제목·저자·연도 자동. 그림을 고르면 본문에 들어가고, 썸네일도 고를 수 있어요 (비우면 본문 첫 그림) |
+| ✏️ 내 글 고치기 | 내가 올린 글을 Markdown 그대로 고치고 그림을 더합니다 |
+| 📌 이번 주 논문 | 홈과 마을 광장 게시판의 "이번 주에 읽을 논문" |
+
+저장하면 저장소에 커밋 하나로 올라가고, GitHub Actions가 검사·빌드·배포를 해서 **1~2분 뒤** 사이트에 반영됩니다. 반영이 안 되면 저장소의 Actions 탭에서 `✖` 줄을 확인하세요.
+
+### 글 쓸 때 알아 둘 것
+
+| 쓰고 싶은 것 | 쓰는 법 |
+| --- | --- |
+| 제목 | `## 큰 제목`, `### 작은 제목` (`#` 한 개는 쓰지 않기) |
+| 수식 | 문장 안 `$W = W_0 + BA$`, 따로 한 줄 `$$ ... $$` |
+| 그림 + 캡션 | `![설명](./img/파일.png "캡션")` · 논문 그림이면 캡션에 출처 (예: `논문 Figure 1 (출처: Feurer et al., 2018)`) |
+| 인용 · 코드 | `> 인용문` · ```` ```python ```` … ```` ``` ```` |
+| 태그 링크 | 본문에 `#fine-tuning` |
+
+- **분야**는 기존 이름(NLP, Computer Vision, Reinforcement Learning, Model Compression, Bayesian Optimization)과 철자를 똑같이. 새 분야를 적으면 마을 도서관에 책장이 하나 생깁니다.
+- **글 주소**는 `/blog/<주소>/`가 되고, 다른 글과 겹치면 안 됩니다.
+
+### 아바타
+
+프로필 사진과 마을 캐릭터는 같은 그림이고, **후보 하나 + 배경색**을 고릅니다 (Write → 내 프로필).
+
+<table>
+  <tr>
+    <td align="center"><img src="public/avatars/round/researcher.png" width="72" height="72" alt="연구원" /><br /><code>researcher</code><br />연구원</td>
+    <td align="center"><img src="public/avatars/round/musician.png" width="72" height="72" alt="음악가" /><br /><code>musician</code><br />음악가</td>
+    <td align="center"><img src="public/avatars/round/scholar.png" width="72" height="72" alt="모범생" /><br /><code>scholar</code><br />모범생</td>
+    <td align="center"><img src="public/avatars/round/clip.png" width="72" height="72" alt="머리핀" /><br /><code>clip</code><br />머리핀</td>
+    <td align="center"><img src="public/avatars/round/hacker.png" width="72" height="72" alt="해커" /><br /><code>hacker</code><br />해커</td>
+    <td align="center"><img src="public/avatars/round/artist.png" width="72" height="72" alt="예술가" /><br /><code>artist</code><br />예술가</td>
+    <td align="center"><img src="public/avatars/round/student.png" width="72" height="72" alt="학생" /><br /><code>student</code><br />학생</td>
+    <td align="center"><img src="public/avatars/round/scientist.png" width="72" height="72" alt="과학자" /><br /><code>scientist</code><br />과학자</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="public/avatars/round/traveler.png" width="72" height="72" alt="여행자" /><br /><code>traveler</code><br />여행자</td>
+    <td align="center"><img src="public/avatars/round/analyst.png" width="72" height="72" alt="분석가" /><br /><code>analyst</code><br />분석가</td>
+    <td align="center"><img src="public/avatars/round/engineer.png" width="72" height="72" alt="엔지니어" /><br /><code>engineer</code><br />엔지니어</td>
+    <td align="center"><img src="public/avatars/round/thinker.png" width="72" height="72" alt="사색가" /><br /><code>thinker</code><br />사색가</td>
+    <td align="center"><img src="public/avatars/round/sporty.png" width="72" height="72" alt="활동가" /><br /><code>sporty</code><br />활동가</td>
+    <td align="center"><img src="public/avatars/round/explorer.png" width="72" height="72" alt="탐험가" /><br /><code>explorer</code><br />탐험가</td>
+    <td align="center"><img src="public/avatars/round/reader.png" width="72" height="72" alt="독서가" /><br /><code>reader</code><br />독서가</td>
+    <td align="center"><img src="public/avatars/round/barista.png" width="72" height="72" alt="커피 한 잔" /><br /><code>barista</code><br />커피 한 잔</td>
+  </tr>
+</table>
+
+마음에 드는 후보가 없으면 [아바타 생성 키트](src/avatars/avatar-generation-kit/README.md)로 같은 그림체의 새 후보를 만들 수 있어요 (그림 규칙과 순서는 키트 README).
+
+## Town: 마을
+
+글을 둘러보는 픽셀 마을입니다. 새 글은 새로고침 없이 마을에도 나타납니다.
+
+| 하고 싶은 것 | 방법 |
+| --- | --- |
+| 걷기 | 방향키 / `WASD`, 또는 가고 싶은 곳 클릭 |
+| 살펴보기·들어가기 | 가까이 가서 `Enter` (또는 클릭) |
+| 나가기 | 방 아래쪽 "나가기" 매트로 가거나 `Esc` |
+| 이모티콘 | `1` 👋 · `2` ❤️ · `3` 😂 · `4` 💡 |
+| 논문 찾아 순간이동 | 위쪽 검색창에 제목·분야·글쓴이 |
+| 손님 캐릭터·배경 고르기 | 이름 옆 동그란 버튼 (이 브라우저에만 저장) |
+
+- **📌 광장 게시판**: 이번 주에 읽을 논문.
+- **📚 도서관**: 분야마다 책장이 있고, 열람석에 앉으면 읽을 논문을 추천해 줍니다 (`R` 다른 추천, `Esc` 일어나기).
+- **🧪 실험실**: 의견 게시판. GitHub 계정으로 남긴 의견은 저장소 Discussions에 저장되어 모두에게 보입니다 (글 아래 댓글도 같아요).
+- **🏠 참여자 연구실**: 참여자마다 자동으로 생기고, 뒷벽에 그 사람의 글이 붙습니다. 화이트보드 메모는 각자의 브라우저에만 저장돼요.
+- 연구실 건물 색·방 안 꾸미기는 [src/participants/README.md](src/participants/README.md)를 보세요.
+
+## 관리자용
+
+### 내 컴퓨터에서 실행
+
+Node.js 24 이상과 [pnpm](https://pnpm.io/)이 필요합니다.
+
+```bash
+pnpm install
+```
+
+```bash
+pnpm dev
+```
+
+| 명령 | 하는 일 |
+| --- | --- |
+| `pnpm dev` | `http://localhost:4321/`에서 미리 보기 |
+| `pnpm check:content` | 글·프로필 형식 검사 (`→` 뒤가 고치는 방법). 배포 때도 돌아요 |
+| `pnpm paper:fill` | 글의 논문 링크로 비어 있는 제목·저자·연도·학회 채우기 |
+| `pnpm check` · `pnpm build` | 코드 타입 검사 · 배포용 빌드 |
+| `python3 scripts/avatarSheet.py --all` | 아바타 후보 그림을 바꾼 뒤 사이트용 그림 다시 만들기 (`pip install pillow numpy scipy`) |
+
+### 파일로 직접 고치기
+
+Write 화면이 하는 일은 모두 파일 수정이라, git으로 직접 고쳐도 됩니다. 고친 뒤 `pnpm check:content` → commit → `main`에 push.
+
+| 무엇 | 파일 |
+| --- | --- |
+| 논문 리뷰 | `src/content/blog/<id>/<글 주소>.md` (+ 그림 `img/`). 내 폴더의 `_template.md` 주석을 참고 |
+| 참여자 소개 | `src/content/authors/<id>.md` (이름, 소개, `email`, `music`, `social`) |
+| 아바타·인사말·연구실 | `src/participants/<id>/profile.json` (`avatar: { "preset", "background" }`, `joined`, `lab`) |
+| 이번 주 논문 | `src/content/homepage/-index.md`의 `this_week` |
+| 사이트 설정 | `src/config/` (`features.json`: 댓글 giscus·Write·마을 설정, `menu.json`: 메뉴) |
+
+### 설정 메모
+
+- **댓글·실험실 의견 게시판 (giscus)**: 저장소 Discussions를 켜 두었고, 값은 `features.json`의 `comments`에 있습니다. 처음 한 번 관리자가 [giscus 앱](https://github.com/apps/giscus)을 저장소에 설치해야 댓글 창이 열립니다.
+- **새 아바타 후보**: [키트 README](src/avatars/avatar-generation-kit/README.md). 쓰는 사람이 있는 후보를 지우면 `pnpm check:content`가 알려 줍니다.
+- **내 그림을 아바타로**: 앞모습 상반신 그림을 `src/participants/<id>/avatar.png`로 넣고 `python3 scripts/avatarSheet.py --person <id>` (만들어진 `public/avatars/people/` 그림도 커밋).
+
+### AI 에이전트에게 맡기기
+
+Claude Code, Codex 같은 AI 에이전트에게 "글 올려 줘", "커밋해 줘"라고 하면 [AGENTS.md](AGENTS.md) 규칙대로 형식 오류를 고치고 검사한 뒤 커밋합니다. 글 내용은 바꾸지 않습니다.

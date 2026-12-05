@@ -57,6 +57,29 @@ const fit = (ctx: Ctx, text: string, max: number) => {
   while (s.length > 1 && ctx.measureText(s + "…").width > max) s = s.slice(0, -1);
   return s + "…";
 };
+// 너비 max 안에서 단어 단위로 줄바꿈 (한 단어가 너무 길면 글자 단위로 자른다)
+const wrap = (ctx: Ctx, text: string, max: number) => {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const next = line ? `${line} ${word}` : word;
+    if (ctx.measureText(next).width <= max) {
+      line = next;
+      continue;
+    }
+    if (line) lines.push(line);
+    line = "";
+    for (const ch of word) {
+      if (line && ctx.measureText(line + ch).width > max) {
+        lines.push(line);
+        line = "";
+      }
+      line += ch;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+};
 // 이름판 (흰 바탕 + 외곽선)
 function plate(ctx: Ctx, cx: number, y: number, text: string, size = 11, fill = "#fffaf0", color = "#3b2d26") {
   ctx.font = `800 ${size}px ${FONT}`;
@@ -414,15 +437,23 @@ export function drawBoard(ctx: Ctx, r: Rect, focused: boolean, title?: string) {
   ctx.fillStyle = "#c8574d";
   ctx.font = `800 9px ${FONT}`;
   ctx.fillText("이번 주 논문", x + 15, y - 30);
+  // 제목은 생략하지 않고 줄바꿈해 모두 보인다. 종이에 다 안 들어가면 글자를 조금씩 줄인다
   ctx.fillStyle = "#3b2d26";
-  ctx.font = `800 10px ${FONT}`;
-  ctx.fillText(fit(ctx, title ?? "곧 정해져요", w - 66), x + 15, y - 17);
-  ctx.fillStyle = "#c9c2b6";
-  for (let i = 0; i < 2; i++) ctx.fillRect(x + 15, y - 9 + i * 5, w - 70 - i * 20, 1.5);
+  const room = h + 18 - 26; // 종이 안에서 제목이 쓸 수 있는 높이
+  let size = 10;
+  let lines: string[];
+  for (;;) {
+    ctx.font = `800 ${size}px ${FONT}`;
+    lines = wrap(ctx, title ?? "곧 정해져요", w - 66);
+    if (lines.length * (size + 2) <= room || size <= 7) break;
+    size--;
+  }
+  lines.forEach((l, i) => ctx.fillText(l, x + 15, y - 17 + i * (size + 2)));
   // 포스트잇
   box(ctx, x + w - 40, y - 40, 28, 24, "#fff3a8", 1, 1.2);
   box(ctx, x + w - 38, y - 12, 26, 20, "#bfe3f2", 1, 1.2);
-  plate(ctx, x + w / 2, y + h - 2, "📌 게시판", 10);
+  // 이름표는 지붕 꼭대기에 걸치게 (연구실 이름표처럼)
+  plate(ctx, x + w / 2, y - 73, "📌 게시판", 10);
 }
 
 export function drawFountain(ctx: Ctx, f: World["fountain"], t: number) {
@@ -775,13 +806,7 @@ export function renderRoom(room: Room, night: boolean): HTMLCanvasElement {
       ctx.fillStyle = rnd() > 0.5 ? "rgba(140,95,50,0.18)" : "rgba(255,240,210,0.25)";
       ctx.fillRect(b.x + rnd() * b.w, b.y + rnd() * b.h, 1.5, 1.5);
     }
-  } else if (room.kind === "lab") {
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#9a8f80";
-    ctx.font = `700 13px ${FONT}`;
-    ctx.fillText("아직 붙인 논문이 없어요", W / 2, wallH / 2 + 6);
   }
-  plate(ctx, W / 2, b ? b.y - 30 : 12, room.title, 12, "#3b2d26", "#fffaf0");
 
   // 옆벽·아랫벽
   ctx.fillStyle = "#b9a58a";
@@ -800,11 +825,27 @@ export function renderRoom(room: Room, night: boolean): HTMLCanvasElement {
   rr(ctx, d.x - 2, H - T * 0.9 + 4, d.w + 4, T * 0.75 - 8, 3);
   ctx.stroke();
   ctx.setLineDash([]);
+  return c;
+}
+
+// 방 이름판·"나가기" 매트 글자는 매 프레임 따로 그린다.
+// (미리 그려 둔 방 그림에 넣으면 저해상도로 줄일 때 글자가 깨진다)
+export function drawRoomLabels(ctx: Ctx, room: Room) {
+  const W = room.w;
+  const H = room.h;
+  const b = room.board;
+  if (!b && room.kind === "lab") {
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#9a8f80";
+    ctx.font = `700 13px ${FONT}`;
+    ctx.fillText("아직 붙인 논문이 없어요", W / 2, room.wallH / 2 + 6);
+  }
+  plate(ctx, W / 2, b ? b.y - 30 : 12, room.title, 12, "#3b2d26", "#fffaf0");
+  const d = room.door;
   ctx.font = `800 10px ${FONT}`;
   ctx.textAlign = "center";
   ctx.fillStyle = "#fff";
   ctx.fillText("나가기", d.x + d.w / 2, H - T * 0.9 + 16);
-  return c;
 }
 
 function drawWindow(ctx: Ctx, r: Rect, night: boolean) {
@@ -1213,7 +1254,7 @@ export function drawNameTag(ctx: Ctx, x: number, y: number, name: string, me = f
   ctx.font = `800 11px ${FONT}`;
   ctx.textAlign = "center";
   const w = ctx.measureText(name).width + 14;
-  const ty = y - (sit ? 66 : 74);
+  const ty = y - (sit ? 73 : 80);
   box(ctx, x - w / 2, ty, w, 17, me ? "#3b2d26" : "#fffaf0", 8.5, 1.5);
   if (me) {
     ctx.fillStyle = "#ffd75e";

@@ -1,6 +1,6 @@
 ---
-// 참여자 프로필 사진: 마을 캐릭터를 그대로 (profile.json 의 avatar)
-import { avatarSvg } from "@/features/town/avatar";
+// 참여자 프로필 사진: 마을 캐릭터와 같은 그림 (직접 만든 그림 → profile.json 의 avatar.preset 후보 순)
+import { pictureOf } from "@/features/town/avatar";
 import { authorLook } from "@/lib/avatar";
 
 interface Props {
@@ -9,12 +9,15 @@ interface Props {
   class?: string;
 }
 const { id, name = id, class: className = "" } = Astro.props;
-const svg = avatarSvg(await authorLook(id), { title: `${name} 캐릭터` });
+const pic = pictureOf(await authorLook(id));
 ---
 
-<span class:list={["author-avatar", className]} set:html={svg} />
+<span class:list={["author-avatar", className]} style={`background:${pic.bg}`}>
+  <img src={pic.photo} alt={`${name} 캐릭터`} width="256" height="256" loading="lazy" />
+</span>
 
 <style>
+  /* 프로필 사진은 128칸 픽셀: 64px 의 배수(64·128·192·256)로 보이면 칸이 고르게 또렷하다 */
   .author-avatar {
     display: inline-block;
     overflow: hidden;
@@ -22,8 +25,9 @@ const svg = avatarSvg(await authorLook(id), { title: `${name} 캐릭터` });
     image-rendering: pixelated;
     line-height: 0;
   }
-  .author-avatar :global(svg) {
+  .author-avatar img {
     width: 100%;
     height: 100%;
+    object-fit: cover;
   }
 </style>

@@ -1,11 +1,12 @@
 {
   "$schema": "../../../.astro/collections/profiles.schema.json",
+  "joined": "2026-12-04",
   "greeting": "양자화 얘기라면 언제든 환영이에요 🙂",
   "now_reading": "Hyperspherical Quantization",
   "avatar": {
-    "preset": "hacker"
+    "preset": "traveler"
   },
   "lab": {
-    "color": "#b85c4b"
+    "color": "#dfe7f4"
   }
 }

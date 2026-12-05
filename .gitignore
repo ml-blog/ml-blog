@@ -30,3 +30,7 @@ pnpm-debug.log*
 .agents/skills/skill-creator
 # typescript build cache
 tsconfig.tsbuildinfo
+
+# 아바타 생성 키트 작업 폴더
+src/avatars/avatar-generation-kit/raw/
+src/avatars/avatar-generation-kit/output/

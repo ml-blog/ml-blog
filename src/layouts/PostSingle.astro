@@ -8,7 +8,6 @@ import readingTime from "@/lib/utils/readingTime";
 import { humanize, markdownify, slugify } from "@/lib/utils/textConverter";
 import { render } from "astro:content";
 import { FaRegClock, FaRegFolder, FaRegUserCircle } from "react-icons/fa";
-import ImageMod from "./components/ImageMod.astro";
 
 const COLLECTION_FOLDER = "blog";
 const { post } = Astro.props;
@@ -17,7 +16,6 @@ const posts = await getSinglePage(COLLECTION_FOLDER);
 const current = posts.find((p) => p.id === post.id) ?? post;
 const { Content, headings } = await render(post);
 const { title, author, categories, date } = post.data;
-const image: string | undefined = current.data.image;
 const tags: string[] = current.data.tags;
 const authors = await getAuthorMap();
 const slotProps = { post: current, posts, headings };
@@ -28,21 +26,6 @@ const slotProps = { post: current, posts, headings };
   <div class="container">
     <div class="row justify-center">
       <article class="lg:col-10">
-        {
-          image && (
-            <div class="mb-10">
-              <ImageMod
-                src={image}
-                height={500}
-                width={1200}
-                alt={title}
-                class="w-full rounded-2xl"
-                format="webp"
-                loading="eager"
-              />
-            </div>
-          )
-        }
         <h1 set:html={markdownify(title)} class="mb-4 break-keep text-h3-sm md:text-h2" />
         <ul class="mb-6">
           <li class="mr-4 inline-block">

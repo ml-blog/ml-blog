@@ -1,3 +1,16 @@
+/* 어그로체 (fonts.css). 로고·홈 큰 제목·섹션/페이지 제목(.brand-title)은 500.
+   글 본문·글 제목·카드 등 나머지는 모두 나눔스퀘어 */
+.brand-title {
+  font-family: "SBAggro", var(--font-primary), sans-serif;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+/* 마을 카드의 프로필 이름. About 참여자 카드·각자 프로필 페이지의 이름은 .brand-title (500) */
+.brand-name {
+  font-family: "SBAggro", var(--font-primary), sans-serif;
+  font-weight: 300;
+}
+
 /* section style */
 .section {
   @apply py-24 xl:py-28;
@@ -164,7 +177,10 @@
   @apply prose-pre:rounded-lg prose-pre:bg-light dark:prose-pre:bg-darkmode-light;
   @apply prose-code:text-darkmode-text-dark;
   @apply prose-li:text-text dark:prose-li:text-darkmode-text;
-  @apply prose-blockquote:rounded-lg prose-blockquote:border prose-blockquote:border-l-[10px] prose-blockquote:border-primary prose-blockquote:bg-light prose-blockquote:px-8 prose-blockquote:py-10 prose-blockquote:font-secondary prose-blockquote:text-2xl prose-blockquote:not-italic prose-blockquote:text-text-dark dark:prose-blockquote:border-darkmode-primary dark:prose-blockquote:bg-darkmode-light dark:prose-blockquote:text-darkmode-text-light;
+  /* 인용: 굵은 상자 대신 얇은 왼쪽 선 + 본문 크기 글씨 (따옴표 없음) */
+  @apply prose-blockquote:my-8 prose-blockquote:border-l-[3px] prose-blockquote:border-border prose-blockquote:py-1 prose-blockquote:pl-5 prose-blockquote:pr-0 prose-blockquote:font-normal prose-blockquote:not-italic prose-blockquote:text-text-light dark:prose-blockquote:border-darkmode-border dark:prose-blockquote:text-darkmode-text-light;
+  @apply [&_blockquote_p]:my-0 [&_blockquote_p]:text-[0.95rem] [&_blockquote_p]:leading-relaxed [&_blockquote_p]:text-text-light dark:[&_blockquote_p]:text-darkmode-text-light;
+  @apply [&_blockquote_p:first-of-type]:before:content-none [&_blockquote_p:last-of-type]:after:content-none;
   @apply prose-table:relative prose-table:overflow-hidden prose-table:rounded-lg prose-table:before:absolute prose-table:before:left-0 prose-table:before:top-0 prose-table:before:h-full prose-table:before:w-full prose-table:before:rounded-[inherit] prose-table:before:border prose-table:before:border-border prose-table:before:content-[""] dark:prose-table:before:border-darkmode-border;
   @apply prose-thead:border-border prose-thead:bg-light dark:prose-thead:border-darkmode-border dark:prose-thead:bg-darkmode-light;
   @apply prose-th:relative prose-th:z-10 prose-th:px-4 prose-th:py-[18px] prose-th:text-text-dark dark:prose-th:text-darkmode-text;
@@ -232,6 +248,10 @@
 }
 
 /* 홈 제목은 나눔스퀘어 ExtraBold */
-.home-hero-title {
-  @apply font-extrabold;
+
+/* 프로필 "요즘 듣는 음악" 플레이어: Spotify 곡 플레이어는 80px 작은 배치(앨범 그림이 높이를 꽉 채움)를 쓰고,
+   전체를 1.08배 키워 글씨가 상자에 맞게 한다 (약 86px). 폭은 그대로 맞추려고 1/1.08 로 둔다 (높이는 embed.ts) */
+.music-player iframe {
+  zoom: 1.08;
+  width: calc(100% / 1.08);
 }

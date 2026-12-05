@@ -1,14 +1,11 @@
 {
   "$schema": "../../../.astro/collections/profiles.schema.json",
+  "joined": "",
   "greeting": "안녕하세요!",
   "now_reading": "",
   "avatar": {
-    "color": "#e5b93a",
-    "hair": "fluffy",
-    "hair_color": "#2a2426",
-    "glasses": "none",
-    "hat": "none",
-    "outfit": "sweater"
+    "preset": "researcher",
+    "background": "rose"
   },
   "lab": {
     "color": "#6c8a4f"

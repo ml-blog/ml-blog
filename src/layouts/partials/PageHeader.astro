@@ -15,7 +15,7 @@ const {
     <div
       class="rounded-2xl bg-gradient-to-b from-body to-light px-8 py-10 dark:from-darkmode-body dark:to-darkmode-light"
     >
-      <h1 class="text-[1.75rem] md:text-[2rem]" set:text={raw ? title : humanize(title)} />
+      <h1 class="brand-title text-[1.75rem] md:text-[2rem]" set:text={raw ? title : humanize(title)} />
       {description && <p class="mx-auto mt-3 max-w-xl text-text-light dark:text-darkmode-text-light">{description}</p>}
     </div>
   </div>

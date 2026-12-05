@@ -9,7 +9,8 @@ const BLOG_FOLDER = "src/content/blog";
 // get data from markdown
 const getData = (folder, groupDepth) => {
   const getPath = fs.readdirSync(folder);
-  const removeIndex = getPath.filter((item) => !item.startsWith("-"));
+  // - 로 시작하는 목록 설정 파일과 _ 로 시작하는 템플릿(_template.md)은 뺀다
+  const removeIndex = getPath.filter((item) => !item.startsWith("-") && !item.startsWith("_"));
 
   const getPaths = removeIndex.flatMap((filename) => {
     const filepath = path.join(folder, filename);
