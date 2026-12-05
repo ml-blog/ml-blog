@@ -1,16 +1,17 @@
 ---
 import config from "@/config/config.json";
-import { FaLink, FaShareNodes } from "react-icons/fa6";
+import { FaCheck, FaLink, FaShareNodes } from "react-icons/fa6";
 const { post } = Astro.props;
 const url = `${config.site.base_url}/blog/${post.id}`;
 ---
 
 <div class="share-bar inline-flex flex-wrap items-center gap-2" data-share-url={url} data-share-title={post.data.title}>
-  <button type="button" class="share-btn" data-share-copy aria-label="링크 복사">
-    <FaLink className="h-4 w-4" /><span data-share-copy-label>링크 복사</span>
+  <button type="button" class="post-chip" data-share-copy aria-label="링크 복사" title="링크 복사">
+    <span data-share-icon-link aria-hidden="true"><FaLink className="h-4 w-4" /></span>
+    <span data-share-icon-done class="hidden" aria-hidden="true"><FaCheck className="h-4 w-4" /></span>
   </button>
-  <button type="button" class="share-btn hidden" data-share-native aria-label="공유하기">
-    <FaShareNodes className="h-4 w-4" /><span>공유</span>
+  <button type="button" class="post-chip hidden" data-share-native aria-label="공유하기" title="공유하기">
+    <span aria-hidden="true"><FaShareNodes className="h-4 w-4" /></span>
   </button>
 </div>
 
@@ -20,13 +21,18 @@ const url = `${config.site.base_url}/blog/${post.id}`;
       const url = bar.dataset.shareUrl!;
       const title = bar.dataset.shareTitle!;
       const copy = bar.querySelector<HTMLButtonElement>("[data-share-copy]");
-      const label = bar.querySelector("[data-share-copy-label]");
+      const linkIcon = bar.querySelector("[data-share-icon-link]");
+      const doneIcon = bar.querySelector("[data-share-icon-done]");
       copy?.addEventListener("click", async () => {
         await navigator.clipboard.writeText(url);
-        if (label) {
-          label.textContent = "복사됨";
-          setTimeout(() => (label.textContent = "링크 복사"), 1500);
-        }
+        linkIcon?.classList.add("hidden");
+        doneIcon?.classList.remove("hidden");
+        copy.title = "복사했어요";
+        setTimeout(() => {
+          linkIcon?.classList.remove("hidden");
+          doneIcon?.classList.add("hidden");
+          copy.title = "링크 복사";
+        }, 1500);
       });
       const native = bar.querySelector<HTMLButtonElement>("[data-share-native]");
       if (native && "share" in navigator && matchMedia("(pointer: coarse)").matches) {

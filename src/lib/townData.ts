@@ -9,10 +9,8 @@ export async function getTownAuthors(): Promise<TownData["authors"]> {
   const authors = await getAuthors();
   // 참여자별 src/participants/<id>/profile.json
   const profiles = new Map((await getCollection("profiles")).map((p) => [p.id, p.data]));
-  // 연구실 순서: 등록일(joined) 순, 같은 날이면 이름 순. joined 가 없으면 맨 뒤
-  const joined = (id: string) => profiles.get(id)?.joined || "9999-99-99";
-  const ordered = [...authors].sort((a, b) => joined(a.id).localeCompare(joined(b.id)));
-  return ordered.map((a) => {
+  // 연구실 순서 = getAuthors 순서 (등록일 순)
+  return authors.map((a) => {
     const profile = profiles.get(a.id);
     return {
       id: a.id,

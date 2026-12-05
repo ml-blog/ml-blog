@@ -24,7 +24,7 @@ const ready = settings.repo && settings.repo_id && settings.category_id;
         <p>
           저장소에 Discussions를 켜고 <a class="underline" href="https://giscus.app/ko" target="_blank" rel="noopener">giscus.app</a>에서
           받은 repo_id·category_id를 <code>src/config/features.json</code>의 <code>comments</code> 항목에 넣으면
-          댓글과 좋아요(리액션)가 이 자리에 나타납니다.
+          댓글이 이 자리에 나타납니다.
         </p>
       </div>
     )
@@ -32,43 +32,98 @@ const ready = settings.repo && settings.repo_id && settings.category_id;
 </section>
 
 <script>
-  const theme = () =>
-    document.documentElement.classList.contains("dark") ? "dark" : "light";
+  // giscus 댓글 창. 반응(이모지)은 쓰지 않는다 (reactionsEnabled: 0). 모양은 ./theme.ts
+  // (client.js 와 같은 방식으로 창을 띄운다)
+  import { giscusTheme } from "./theme";
+  const GISCUS = "https://giscus.app";
+  const theme = () => giscusTheme(document.documentElement.classList.contains("dark"));
+
+  let frame: HTMLIFrameElement | null = null;
+
+  // 로그인 세션: giscus 가 GitHub 로그인 뒤 ?giscus=… 로 돌려준다
+  const session = () => {
+    const url = new URL(location.href);
+    const fromUrl = url.searchParams.get("giscus");
+    if (fromUrl) {
+      localStorage.setItem("giscus-session", JSON.stringify(fromUrl));
+      url.searchParams.delete("giscus");
+      history.replaceState(undefined, document.title, url.toString());
+      return fromUrl;
+    }
+    try {
+      return JSON.parse(localStorage.getItem("giscus-session") ?? '""') as string;
+    } catch {
+      localStorage.removeItem("giscus-session");
+      return "";
+    }
+  };
+
+  const srcFor = (d: DOMStringMap, withSession = true) => {
+    const url = new URL(location.href);
+    url.searchParams.delete("giscus");
+    url.hash = "";
+    const origin = url.toString();
+    const meta = (n: string) => document.querySelector<HTMLMetaElement>(`meta[property='og:${n}'],meta[name='${n}']`)?.content ?? "";
+    const p: Record<string, string> = {
+      origin,
+      session: withSession ? session() : "",
+      theme: theme(),
+      reactionsEnabled: "0",
+      emitMetadata: "0",
+      inputPosition: "top",
+      repo: d.repo!,
+      repoId: d.repoId!,
+      category: d.category ?? "",
+      categoryId: d.categoryId!,
+      strict: "1",
+      description: meta("description"),
+      backLink: origin,
+      term: location.pathname.length < 2 ? "index" : location.pathname.substring(1).replace(/\.\w+$/, ""),
+    };
+    return `${GISCUS}${d.lang ? `/${d.lang}` : ""}/widget?${new URLSearchParams(p)}`;
+  };
 
   const mount = () => {
     const host = document.querySelector<HTMLElement>(".giscus-host");
     if (!host || host.dataset.mounted) return;
     host.dataset.mounted = "1";
-    const s = document.createElement("script");
-    s.src = "https://giscus.app/client.js";
-    s.async = true;
-    s.crossOrigin = "anonymous";
-    const d = host.dataset;
-    Object.entries({
-      "data-repo": d.repo,
-      "data-repo-id": d.repoId,
-      "data-category": d.category,
-      "data-category-id": d.categoryId,
-      "data-mapping": d.mapping,
-      "data-strict": "1",
-      "data-reactions-enabled": "1",
-      "data-emit-metadata": "0",
-      "data-input-position": "top",
-      "data-theme": theme(),
-      "data-lang": d.lang,
-      "data-loading": "lazy",
-    }).forEach(([k, v]) => v && s.setAttribute(k, v));
-    host.appendChild(s);
+    const f = document.createElement("iframe");
+    f.className = "giscus-frame";
+    f.title = "Comments";
+    f.setAttribute("scrolling", "no");
+    f.setAttribute("allow", "clipboard-write");
+    f.loading = "lazy";
+    f.src = srcFor(host.dataset);
+    host.replaceChildren(f);
+    frame = f;
   };
 
-  // 다크 모드 전환 시 giscus 테마도 바꾼다
+  // 높이 맞추기, 로그아웃·세션 오류 처리
+  window.addEventListener("message", (e) => {
+    if (e.origin !== GISCUS || !frame || e.source !== frame.contentWindow) return;
+    const g = (e.data as { giscus?: { resizeHeight?: number; signOut?: boolean; error?: string } })?.giscus;
+    if (!g) return;
+    if (g.resizeHeight) frame.style.height = `${g.resizeHeight}px`;
+    if (g.signOut || (g.error && /Bad credentials|Invalid state value|State has expired/.test(g.error))) {
+      localStorage.removeItem("giscus-session");
+      const d = document.querySelector<HTMLElement>(".giscus-host")?.dataset;
+      if (d) frame.src = srcFor(d, false);
+    }
+  });
+
+  // 다크 모드 전환 시 테마도 바꾼다
   new MutationObserver(() => {
-    const frame = document.querySelector<HTMLIFrameElement>("iframe.giscus-frame");
-    frame?.contentWindow?.postMessage(
-      { giscus: { setConfig: { theme: theme() } } },
-      "https://giscus.app",
-    );
+    frame?.contentWindow?.postMessage({ giscus: { setConfig: { theme: theme() } } }, GISCUS);
   }).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
 
   document.addEventListener("astro:page-load", mount);
 </script>
+
+<style is:global>
+  .giscus-frame {
+    width: 100%;
+    min-height: 150px;
+    border: 0;
+    color-scheme: normal;
+  }
+</style>

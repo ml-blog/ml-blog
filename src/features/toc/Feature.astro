@@ -13,9 +13,9 @@ const items = (headings as { depth: number; slug: string; text: string }[])
         <summary class="cursor-pointer font-semibold text-text-dark dark:text-darkmode-text-dark">
           목차
         </summary>
-        <ul class="mt-3 space-y-2 text-sm">
+        <ul class="toc-list mt-3 space-y-2 text-sm">
           {items.map((h) => (
-            <li style={`padding-left:${(h.depth - min) * 0.9}rem`}>
+            <li class={h.depth > min ? "toc-sub" : ""} style={`margin-left:${(h.depth - min) * 1}rem`}>
               <a href={`#${h.slug}`}>{h.text}</a>
             </li>
           ))}
@@ -26,13 +26,13 @@ const items = (headings as { depth: number; slug: string; text: string }[])
         <p class="mb-3 text-xs font-semibold uppercase tracking-wider text-text-light">
           목차
         </p>
-        <ul class="space-y-2 border-l border-border text-sm dark:border-darkmode-border">
+        <ul class="toc-list space-y-2 text-sm">
           {items.map((h) => (
-            <li style={`padding-left:${0.9 + (h.depth - min) * 0.9}rem`}>
+            <li class={h.depth > min ? "toc-sub" : ""} style={`margin-left:${(h.depth - min) * 1}rem`}>
               <a
                 href={`#${h.slug}`}
                 data-toc-link={h.slug}
-                class="-ml-px block border-l border-transparent hover:text-text-dark dark:hover:text-darkmode-text-dark"
+                class="hover:text-text-dark dark:hover:text-darkmode-text-dark"
               >
                 {h.text}
               </a>
@@ -66,3 +66,17 @@ const items = (headings as { depth: number; slug: string; text: string }[])
   };
   document.addEventListener("astro:page-load", setup);
 </script>
+
+<style is:global>
+  /* 목차: 불렛 목록 (큰 제목 ●, 작은 제목 ○) */
+  .toc-list {
+    list-style: disc;
+    padding-left: 1.1rem;
+  }
+  .toc-list li.toc-sub {
+    list-style: circle;
+  }
+  .toc-list li::marker {
+    color: var(--color-text-light);
+  }
+</style>

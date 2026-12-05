@@ -220,9 +220,6 @@
 .code-copy-btn {
   @apply absolute right-3 top-3 rounded border border-white/20 bg-white/10 px-2 py-1 text-xs text-white opacity-70 transition hover:opacity-100;
 }
-.share-btn {
-  @apply inline-flex h-9 items-center gap-2 rounded border border-border px-3 text-sm text-text-dark transition hover:border-text-light dark:border-darkmode-border dark:text-darkmode-text-dark;
-}
 .toc a.toc-active {
   @apply border-text-dark font-semibold text-text-dark dark:border-darkmode-text-dark dark:text-darkmode-text-dark;
 }

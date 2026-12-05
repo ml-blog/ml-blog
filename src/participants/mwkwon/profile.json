@@ -4,9 +4,7 @@
   "greeting": "양자화 얘기라면 언제든 환영이에요 🙂",
   "now_reading": "Hyperspherical Quantization",
   "avatar": {
-    "preset": "traveler"
-  },
-  "lab": {
-    "color": "#dfe7f4"
+    "preset": "traveler",
+    "background": "sky"
   }
 }

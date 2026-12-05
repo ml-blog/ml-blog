@@ -74,14 +74,21 @@ const P = 2; // 마을 픽셀 하나 = 2px (다리·그림자)
 const WALK_CELL = 0.5; // 걷는 그림 한 칸 = 월드 0.5 (화면 1px, 고해상도 화면 2px). 원래 해상도 층에 그려 흐려지지 않는다
 
 const pictures = new Map<string, HTMLImageElement>();
+// 불러오다 끊기거나 실패한 그림은 잠시 뒤 다시 받는다.
+// (실패한 그림을 그대로 들고 있으면 그 캐릭터는 이름표만 뜨고 몸이 영영 안 그려진다)
+const retryAt = new Map<string, number>();
 function picture(url: string): HTMLImageElement | null {
   let img = pictures.get(url);
-  if (!img) {
+  if (!img && Date.now() >= (retryAt.get(url) ?? 0)) {
     img = new Image();
+    img.onerror = () => {
+      pictures.delete(url);
+      retryAt.set(url, Date.now() + 1500);
+    };
     img.src = url;
     pictures.set(url, img);
   }
-  return img.complete && img.naturalWidth ? img : null;
+  return img && img.complete && img.naturalWidth ? img : null;
 }
 
 // 꾸미기 창·버튼에 쓰는 프로필 사진 주소
@@ -90,8 +97,8 @@ export const photoUrl = (look: Look) => pictureOf(look).photo;
 export function whenPictureReady(look: Look, fn: () => void) {
   const url = pictureOf(look).photo;
   picture(url);
-  const img = pictures.get(url)!;
-  if (!(img.complete && img.naturalWidth)) img.addEventListener("load", fn, { once: true });
+  const img = pictures.get(url);
+  if (img && !(img.complete && img.naturalWidth)) img.addEventListener("load", fn, { once: true });
 }
 
 // 마을은 월드를 저해상도 층에 그린다. 캐릭터 그림은 그 층에 그리면 흐려지니, game.ts 가 hiResDraw 를 정해 두면

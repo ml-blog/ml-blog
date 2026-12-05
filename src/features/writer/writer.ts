@@ -334,7 +334,6 @@ export function mountWriter(el: HTMLElement, data: WriterData) {
           <datalist id="writer-cats">${data.categories.map((c) => `<option value="${esc(c)}"></option>`).join("")}</datalist>
         </div>
         <label>글 제목<input name="title" required maxlength="120" placeholder="예: LoRA: 적은 파라미터로 대형 모델 미세조정하기" /></label>
-        <label>한 줄 소개<input name="description" maxlength="160" placeholder="목록과 마을 책장에 보이는 요약" /></label>
         <fieldset class="writer-box">
           <legend>논문 정보</legend>
           <div class="writer-inline">
@@ -348,11 +347,9 @@ export function mountWriter(el: HTMLElement, data: WriterData) {
             <label>학회·저널<input name="paperVenue" placeholder="ICLR 2022" /></label>
           </div>
           <p class="writer-help">arXiv·DOI 링크를 넣고 <b>링크로 채우기</b>를 누르면 비어 있는 칸이 채워져요. 학회는 직접 적어 주세요.</p>
+          <p class="writer-help" data-w-slug>글 주소는 논문 제목으로 자동으로 정해져요.</p>
         </fieldset>
-        <div class="writer-row">
-          <label>글 주소 (/blog/…)<input name="slug" required pattern="[a-z0-9][a-z0-9\\-]*" placeholder="lora" title="영문 소문자·숫자·-" /></label>
-          <label>태그<input name="tags" placeholder="쉼표로 구분: fine-tuning, llm" /></label>
-        </div>
+        <label>태그<input name="tags" placeholder="쉼표로 구분: fine-tuning, llm" /></label>
         <label>본문 (Markdown · 수식 $…$ · 제목은 ## 부터)<textarea name="body" rows="16" required placeholder="## 문제&#10;&#10;## 방법&#10;&#10;## 논문 결과&#10;&#10;## 정리"></textarea></label>
         ${imagePicker(true)}
         <div data-w-msg></div>
@@ -483,19 +480,32 @@ export function mountWriter(el: HTMLElement, data: WriterData) {
     if (slot) slot.innerHTML = errorBox(msg);
   };
 
-  // 논문 제목·글 제목을 쓰면 글 주소를 자동으로 채운다 (직접 고치면 그대로 둔다)
+  // 글 주소: 논문 제목에서 짧은 영어 단어 1~2개.
+  // "LoRA: Low-Rank …" 처럼 콜론 앞이 짧은 이름이면 그 이름(lora), 아니면 뜻 있는 앞 단어 두 개(attention-need).
+  // 다른 글과 겹치면 연도, 그래도 겹치면 숫자를 붙인다.
+  const postSlug = (title: string, year = "") => {
+    const stop = new Set("a an the of for and or to in on at by with via from into is are be your you we our how why what when do does all toward towards using based".split(" "));
+    const head = title.includes(":") ? cleanName(title.split(":")[0]) : "";
+    const words = cleanName(title).split("-").filter((w) => w && !stop.has(w));
+    let base = head && head.split("-").length <= 2 ? head : words.slice(0, 2).join("-");
+    if (!base) base = `review-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}`;
+    const taken = new Set(data.posts.map((p) => p.id));
+    if (!taken.has(base)) return base;
+    const y = /^\d{4}$/.test(year) ? year : String(new Date().getFullYear());
+    if (!taken.has(`${base}-${y}`)) return `${base}-${y}`;
+    for (let n = 2; ; n++) if (!taken.has(`${base}-${n}`)) return `${base}-${n}`;
+  };
+
+  // 논문 제목·글 제목을 쓰면 자동으로 정해질 글 주소를 미리 보여 준다
   const wireSlug = () => {
     const form = el.querySelector<HTMLFormElement>("[data-w-post]");
     if (!form) return;
-    const slugInput = form.elements.namedItem("slug") as HTMLInputElement;
-    let touched = false;
-    slugInput.addEventListener("input", () => (touched = true));
-    for (const n of ["paperTitle", "title"])
-      (form.elements.namedItem(n) as HTMLInputElement).addEventListener("input", () => {
-        if (touched) return;
-        const src = (form.elements.namedItem("paperTitle") as HTMLInputElement).value || (form.elements.namedItem("title") as HTMLInputElement).value;
-        slugInput.value = cleanName(src.split(":")[0]);
-      });
+    const out = form.querySelector<HTMLElement>("[data-w-slug]")!;
+    const show = () => {
+      const id = postSlug(val(form, "paperTitle") || val(form, "title"), val(form, "paperYear"));
+      out.innerHTML = id ? `글 주소: <b>/blog/${esc(id)}</b> (논문 제목으로 자동)` : "글 주소는 논문 제목으로 자동으로 정해져요.";
+    };
+    for (const n of ["paperTitle", "title", "paperYear"]) (form.elements.namedItem(n) as HTMLInputElement).addEventListener("input", show);
   };
 
   // 고른 그림: 이름을 정리하고 본문 커서 자리에 넣는다
@@ -564,16 +574,16 @@ export function mountWriter(el: HTMLElement, data: WriterData) {
   const savePost = async (form: HTMLFormElement) => {
     const v = (n: string) => val(form, n);
     const author = v("author");
-    const id = v("slug");
     const title = v("title");
     if (!author) throw new Error("글쓴이를 골라 주세요. 참여자가 아니면 프로필 등록을 먼저 해 주세요.");
+    const id = postSlug(v("paperTitle") || title, v("paperYear"));
     const path = `src/content/blog/${author}/${id}.md`;
-    if (data.posts.some((p) => p.id === id) || (await getFile(path))) throw new Error(`"${id}" 주소를 쓰는 글이 이미 있어요. 글 주소를 바꿔 주세요.`);
+    if (await getFile(path)) throw new Error(`"${id}" 주소를 쓰는 글이 이미 있어요. 잠시 뒤 다시 올려 주세요.`);
     const { files, body, renamed } = await imageFiles(author, v("body"));
     const thumb = renamed.get(v("thumbnail")) ?? v("thumbnail");
     const md = buildPostMarkdown({
       title,
-      description: v("description"),
+      description: "",
       // 빌드 시각보다 미래면 사이트가 글을 숨기므로 1분 전 시각으로 둔다
       date: new Date(Date.now() - 60_000),
       author,

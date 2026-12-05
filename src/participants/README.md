@@ -36,7 +36,7 @@
   - `background`: 캐릭터 뒤 동그란 배경색. 배경 후보 id(`rose` `peach` `cream` `pink` `lavender` `sky` `mint` `gray`)나 `"#rrggbb"`. 안 적으면 후보의 기본 배경 (색 코드는 저장소 `README.md`의 "배경색 고르기").
   - 후보 그림은 `src/avatars/<preset>.png`에 있습니다. 새 후보를 만들려면 저장소 `README.md`의 "새 아바타 만들기"(`src/avatars/avatar-generation-kit/`)를 보세요.
 - 직접 만든 캐릭터 그림(선택): `avatar.png`(앞모습 상반신)를 이 폴더에 넣고 `python3 scripts/avatarSheet.py --person <id>`를 실행하면 프로필 사진과 마을 캐릭터가 그 그림이 됩니다. `avatar`보다 먼저 쓰여요.
-- `lab.color`: 내 연구실 건물 색 (`#rrggbb`). 연구실에 들어가면 내가 쓴 글이 벽에 붙어 있어요.
+- `lab.color`: (선택) 내 연구실 건물 색 (`#rrggbb`). 비우면 캐릭터 배경색을 마을에 어울리게 진하게 한 색이에요. 연구실에 들어가면 내가 쓴 글이 벽에 붙어 있어요.
 
 VS Code에서 열면 첫 줄의 `$schema` 덕분에 항목 자동완성과 검사가 됩니다. 이 기능은 `pnpm dev`를 한 번 실행한 뒤부터 동작합니다.
 
@@ -65,7 +65,7 @@ export default {
 - `x`: 방 가운데에서 떨어진 거리. 단위는 타일(32px)이고, 음수면 왼쪽입니다.
 - `y`: 바닥 맨 위(벽이 끝나는 곳)에서 아래로 떨어진 거리. 단위는 타일입니다.
 - `w`, `h`: `rug`만 크기를 정할 수 있습니다.
-- `color`: `sofa`, `rug`, `table`(머그컵), `whiteboard`(그래프)의 색입니다. 비우면 `profile.json`의 `lab.color`를 씁니다.
+- `color`: `sofa`, `rug`, `table`(머그컵), `whiteboard`(그래프)의 색입니다. 비우면 연구실 건물 색을 씁니다.
 - 가구는 부딪히는 물체가 됩니다. `rug`만 밟고 지나갈 수 있습니다.
 - `whiteboard`에 다가가면 메모를 붙일 수 있습니다. 최근 메모 4장이 화이트보드에 포스트잇으로 보입니다. 메모는 지금 각자의 브라우저에만 저장됩니다.
 - `desk`, `table`, `sofa`에 앉으면 내 글 중에서 읽을 논문을 추천합니다.

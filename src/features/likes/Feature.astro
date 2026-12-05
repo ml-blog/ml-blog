@@ -20,18 +20,16 @@ const count = (likes as Record<string, number>)[key] ?? 0;
   ) : (
     <button
       type="button"
-      class="like-btn btn btn-outline-primary btn-sm inline-flex items-center gap-2"
+      class="like-btn post-chip"
       data-like-key={key}
       data-base-count={count}
       aria-pressed="false"
+      aria-label="좋아요"
+      title="좋아요"
     >
-      <span class="like-icon-off">
-        <FaRegHeart className="h-4 w-4" />
-      </span>
-      <span class="like-icon-on hidden">
-        <FaHeart className="h-4 w-4 text-rose-500" />
-      </span>
-      좋아요 <span class="like-count font-semibold">{count}</span>
+      <span class="like-icon-off" aria-hidden="true"><FaRegHeart className="h-4 w-4" /></span>
+      <span class="like-icon-on hidden" aria-hidden="true"><FaHeart className="h-4 w-4 text-rose-500" /></span>
+      <span class="like-count">{count}</span>
     </button>
   )
 }
@@ -91,10 +89,38 @@ const count = (likes as Record<string, number>)[key] ?? 0;
 </script>
 
 <style is:global>
-  .like-btn.is-liked,
-  .like-btn.is-liked:hover {
+  /* 글 아래 작은 이모지 버튼 (좋아요 · 링크 복사 · 공유) */
+  .post-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    height: 2.1rem;
+    min-width: 2.1rem;
+    justify-content: center;
+    padding: 0 0.7rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--color-text-dark);
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .post-chip:hover {
+    background: var(--color-light);
+  }
+  .post-chip.hidden {
+    display: none;
+  }
+  .dark .post-chip {
+    border-color: var(--color-darkmode-border);
+    color: var(--color-darkmode-text-dark);
+  }
+  .dark .post-chip:hover {
+    background: var(--color-darkmode-light);
+  }
+  .like-btn.is-liked {
     border-color: #f43f5e;
-    background: transparent;
     color: #f43f5e;
   }
   .like-pop .like-icon-on {

@@ -44,6 +44,7 @@ import { buildExp, buildLab, buildLibrary, type Room } from "./interior";
 import { connectPresence, type PeerState, type Presence } from "./presence";
 import type { Building, Interactable, Rect, Seat, TownAuthor, TownData, TownPost } from "./types";
 import { T, buildWorld, distToRect, inRect, seeded, type World } from "./world";
+import { giscusTheme } from "../comments/theme";
 
 const SPEED = 170;
 const REACH = 30;
@@ -484,10 +485,10 @@ export function mountTown(root: HTMLElement): () => void {
       "data-mapping": "specific",
       "data-term": "Town 실험실 의견 게시판",
       "data-strict": "1",
-      "data-reactions-enabled": "1",
+      "data-reactions-enabled": "0",
       "data-emit-metadata": "0",
       "data-input-position": "top",
-      "data-theme": document.documentElement.classList.contains("dark") ? "dark" : "light",
+      "data-theme": giscusTheme(document.documentElement.classList.contains("dark")),
       "data-lang": c.lang || "ko",
       "data-loading": "lazy",
     };
