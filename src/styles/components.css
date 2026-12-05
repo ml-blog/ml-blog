@@ -259,6 +259,13 @@
 .music-player iframe {
   zoom: 1.08;
   width: calc(100% / 1.08);
+  display: block;
+  overflow: hidden;
+}
+/* 플레이어 상자 밖으로 넘치거나 상자 안에서 끌려 움직이지 않게 (휴대폰 폭은 Feature.astro 의 max-w) */
+.music-player {
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 /* 사이트 전체: 한국어는 단어 중간에서 줄을 바꾸지 않는다 (좁은 화면에서 읽기 편하게). 긴 주소·코드는 필요하면 끊는다 */

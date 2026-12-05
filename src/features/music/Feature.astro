@@ -8,7 +8,7 @@ const embed = toEmbed(music);
 
 {
   music && (
-    <div class="music-player mx-auto mt-7 max-w-[32.4rem] text-left">
+    <div class="music-player mx-auto mt-7 max-w-[20rem] text-left md:max-w-[32.4rem]">
       <p class="mb-3 flex items-center gap-2 text-sm font-semibold text-text-dark dark:text-darkmode-text-dark">
         <FaMusic className="h-3.5 w-3.5" /> 요즘 듣는 음악
       </p>
@@ -20,6 +20,7 @@ const embed = toEmbed(music);
           height={embed.height}
           loading="lazy"
           allow="encrypted-media; picture-in-picture"
+          scrolling="no"
           class="w-full rounded-lg border-0"
         />
       ) : (
