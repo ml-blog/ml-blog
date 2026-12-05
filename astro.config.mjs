@@ -59,6 +59,11 @@ const fontsConfig = Object.entries(theme.fonts.font_family)
 // https://astro.build/config
 export default defineConfig({
   site: config.site.base_url ? config.site.base_url : "http://examplesite.com",
+  // About(/authors) 를 Crew(/crew) 로 옮겼다. 예전 링크는 새 주소로 보낸다
+  redirects: {
+    "/authors": "/crew",
+    "/authors/[single]": "/crew/[single]",
+  },
   // 배포 워크플로가 BASE_PATH(예: /ml-blog)를 넘기면 그 하위 경로로 빌드한다
   base: process.env.BASE_PATH || config.site.base_path || "/",
   trailingSlash: config.site.trailing_slash ? "always" : "never",

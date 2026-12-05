@@ -245,13 +245,13 @@ const SearchResult = ({
                 ></path>
               </svg>
               <p className="mt-4">
-                No results for &quot;<strong>{searchString}</strong>&quot;
+                &quot;<strong>{searchString}</strong>&quot; 에 맞는 글이 없어요
               </p>
             </div>
           )}
         </div>
       ) : (
-        <div className="py-8 text-center">Type something to search...</div>
+        <div className="search-result-empty">검색어를 입력해 보세요</div>
       )}
     </div>
   );

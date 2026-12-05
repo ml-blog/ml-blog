@@ -15,7 +15,7 @@ export interface NavigationLink {
   name: string;
   url: string;
   hasChildren?: boolean;
-  // authors: 참여자 About 페이지, authors-papers: 참여자별 논문 목록 (빌드 시 자동 생성)
+  // authors: 참여자 Crew 페이지, authors-papers: 참여자별 논문 목록 (빌드 시 자동 생성)
   children_from?: "authors" | "authors-papers";
   children?: ChildNavigationLink[];
 }
@@ -27,7 +27,7 @@ const main: NavigationLink[] = (menu.main as NavigationLink[]).map((item) => {
     name: a.data.title,
     url:
       item.children_from === "authors"
-        ? `/authors/${a.id}`
+        ? `/crew/${a.id}`
         : `/blog/author/${a.id}`,
   }));
   return { ...item, children: [...(item.children ?? []), ...generated] };

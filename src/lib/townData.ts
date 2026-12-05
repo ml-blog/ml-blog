@@ -18,7 +18,7 @@ export async function getTownAuthors(): Promise<TownData["authors"]> {
       image: a.data.image,
       description: a.data.description,
       music: a.data.music,
-      url: `/authors/${a.id}`,
+      url: `/crew/${a.id}`,
       greeting: profile?.greeting || undefined,
       nowReading: profile?.now_reading || undefined,
       look: avatarRaw(profile?.avatar, a.id),

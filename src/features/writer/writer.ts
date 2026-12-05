@@ -438,7 +438,7 @@ export function mountWriter(el: HTMLElement, data: WriterData) {
   const profileForm = () => {
     const a = me();
     return `<form data-w-profile class="writer-form">
-        <p class="writer-help">About 페이지와 마을 연구실에 보이는 내 소개예요. 참여자 id 는 GitHub 아이디로 <b>${esc(myId())}</b> 예요.</p>
+        <p class="writer-help">Crew 페이지와 마을 연구실에 보이는 내 소개예요. 참여자 id 는 GitHub 아이디로 <b>${esc(myId())}</b> 예요.</p>
         <div class="writer-row">
           <label>이름<input name="name" required maxlength="30" value="${esc(a?.name ?? user!.login)}" /></label>
           <label>한 줄 소개<input name="description" required maxlength="80" value="${esc(a?.description ?? "")}" placeholder="논문을 읽고 정리하는 걸 좋아합니다." /></label>
@@ -689,7 +689,7 @@ export function mountWriter(el: HTMLElement, data: WriterData) {
     } catch {
       /* 무시 */
     }
-    return isNew ? `🙋 ${esc(v("name"))} 님, 환영해요! 1~2분 뒤 About 과 마을에 나타나요` : "🙋 프로필을 저장했어요 · 1~2분 뒤 반영돼요";
+    return isNew ? `🙋 ${esc(v("name"))} 님, 환영해요! 1~2분 뒤 Crew 와 마을에 나타나요` : "🙋 프로필을 저장했어요 · 1~2분 뒤 반영돼요";
   };
 
   const open = async () => {

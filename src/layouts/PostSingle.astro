@@ -30,7 +30,7 @@ const slotProps = { post: current, posts, headings };
         <h1 set:html={markdownify(title)} class="mb-4 break-keep text-h3-sm md:text-h2" />
         <ul class="mb-6">
           <li class="mr-4 inline-block">
-            <a href={`/authors/${author}`}>
+            <a href={`/crew/${author}`}>
               <AuthorAvatar id={author} name={authorName(authors, author)} class="mr-1.5 -mt-1 inline-block h-6 w-6 align-middle" smooth />
               {authorName(authors, author)}
             </a>

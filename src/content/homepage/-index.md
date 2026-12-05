@@ -5,8 +5,8 @@ banner:
   image: "/images/banner.png"
   # 적힌 순서대로 왼쪽부터 놓인다. primary: true 인 버튼만 채운 스타일
   buttons:
-    - label: "참여자 보기"
-      link: "/authors"
+    - label: "크루 보기"
+      link: "/crew"
     - label: "논문 보러 가기"
       link: "/blog"
       primary: true

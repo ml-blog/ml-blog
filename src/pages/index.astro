@@ -79,15 +79,15 @@ const authorMap = await getAuthorMap();
     </div>
   </section>
 
-  <!-- 3. 참여자 -->
+  <!-- 3. Crew -->
   <section class="home-section">
     <div class="container text-center">
-      <h2 class="section-title brand-title mb-6">참여자</h2>
+      <h2 class="section-title brand-title mb-6">Crew</h2>
       <ul class="flex flex-wrap justify-center gap-x-16 gap-y-10">
         {
           authors.map((a) => (
             <li>
-              <a href={`/authors/${a.id}`} class="group block w-[128px] text-center">
+              <a href={`/crew/${a.id}`} class="group block w-[128px] text-center">
                 <AuthorAvatar id={a.id} name={a.data.title} class="mx-auto mb-3 h-[128px] w-[128px] transition group-hover:scale-105" />
                 <span class="block truncate font-semibold text-text-dark dark:text-darkmode-text-dark">{a.data.title}</span>
               </a>

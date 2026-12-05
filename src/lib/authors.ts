@@ -3,7 +3,7 @@ import { getCollection, type CollectionEntry } from "astro:content";
 export type Author = CollectionEntry<"authors">;
 
 // 참여자 목록 (파일명 = 참여자 id). -index 와 초안은 뺀다.
-// 순서는 모든 화면(About, 메뉴, Papers, 마을 연구실, Write)에서 같다:
+// 순서는 모든 화면(Crew, 메뉴, Papers, 마을 연구실, Write)에서 같다:
 // profile.json 의 등록일(joined) 순, 같은 날이면 이름 순, joined 가 없으면 맨 뒤.
 export const getAuthors = async (): Promise<Author[]> => {
   const list = await getCollection(

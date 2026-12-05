@@ -7,7 +7,7 @@
 | `_template/post.md` | 새 참여자 글 폴더에 넣을 글 템플릿 원본 |
 | `profile.json` | Town(마을)에서 보이는 내 캐릭터 색, 연구실 색, 인사말, 요즘 읽는 논문 |
 | `lab.ts` | (선택) Town 안 내 연구실 꾸미기: 벽·바닥 색, 가구 배치, 직접 그리기 |
-| `theme.css` | (선택) 내 About 페이지와 내 글에만 적용되는 스타일 |
+| `theme.css` | (선택) 내 Crew 페이지와 내 글에만 적용되는 스타일 |
 | `features/` | (선택) 내 페이지에만 켜는 개인 기능 |
 
 이름, 소개, 프로필 사진, 음악 주소, SNS는 `src/content/authors/<id>.md`에 둡니다.
@@ -30,7 +30,7 @@
 - `joined`: 처음 등록한 날 (`YYYY-MM-DD`). 마을 연구실이 이 순서로 놓여서 새 연구실은 아래쪽 줄 맨 끝에 생깁니다.
 - `now_reading`: 요즘 읽는 논문
 - `avatar`: 프로필 사진이자 마을 캐릭터. **그림 후보(`preset`)와 배경색(`background`)만** 고릅니다 (옷·머리 꾸미기는 없어요).
-  - 이 그림이 그대로 **프로필 사진**이 됩니다 (홈, About, 작성자 페이지, 마을 집 카드).
+  - 이 그림이 그대로 **프로필 사진**이 됩니다 (홈, Crew, 작성자 페이지, 마을 집 카드).
   - `preset`: 그림 캐릭터 후보. 안 적으면 id로 정해지는 후보가 쓰입니다.
     `researcher`(연구원) · `musician`(음악가) · `scholar`(모범생) · `clip`(머리핀) · `hacker`(해커) · `artist`(예술가) · `student`(학생) · `scientist`(과학자) · `traveler`(여행자) · `analyst`(분석가) · `engineer`(엔지니어) · `thinker`(사색가) · `sporty`(활동가) · `explorer`(탐험가) · `reader`(독서가) · `barista`(커피 한 잔).
   - `background`: 캐릭터 뒤 동그란 배경색. 배경 후보 id(`rose` `peach` `cream` `pink` `lavender` `sky` `mint` `gray`)나 `"#rrggbb"`. 안 적으면 후보의 기본 배경 (색 코드는 저장소 `README.md`의 "배경색 고르기").

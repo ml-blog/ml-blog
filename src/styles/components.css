@@ -5,7 +5,7 @@
   font-weight: 500;
   letter-spacing: -0.01em;
 }
-/* 마을 카드의 프로필 이름. About 참여자 카드·각자 프로필 페이지의 이름은 .brand-title (500) */
+/* 마을 카드의 프로필 이름. Crew 참여자 카드·각자 프로필 페이지의 이름은 .brand-title (500) */
 .brand-name {
   font-family: "SBAggro", var(--font-primary), sans-serif;
   font-weight: 300;

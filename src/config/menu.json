@@ -5,8 +5,8 @@
       "url": "/"
     },
     {
-      "name": "About",
-      "url": "/authors",
+      "name": "Crew",
+      "url": "/crew",
       "hasChildren": true,
       "children_from": "authors",
       "children": []
