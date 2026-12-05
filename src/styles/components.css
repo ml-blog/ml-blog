@@ -25,10 +25,10 @@
   @apply mx-auto px-5 md:px-8 xl:!max-w-[1140px];
 }
 /* 그리드 플러그인의 .container 여백(0.75rem)이 위 px-5 보다 이겨서 휴대폰에서 양옆이 9px 로 너무 좁았다.
-   휴대폰(768px 미만)은 왼쪽 15px, 오른쪽 24px (오른쪽은 스크롤바가 겹쳐 보여 조금 더 둔다). 태블릿·데스크톱은 그대로 */
+   휴대폰(768px 미만)은 양옆 24px (스크롤바 폭은 빼고 잰 값). 태블릿·데스크톱은 그대로 */
 @media (max-width: 767.98px) {
   .container {
-    padding-left: 15px !important;
+    padding-left: 24px !important;
     padding-right: 24px !important;
   }
 }
@@ -202,7 +202,7 @@
   @apply ml-0.5 text-[0.8em] no-underline;
 }
 .content a.hashtag {
-  @apply rounded bg-light px-1 no-underline hover:bg-border dark:bg-darkmode-light;
+  @apply rounded-md bg-light px-[0.55em] py-[0.2em] text-[0.9em] no-underline hover:bg-border dark:bg-darkmode-light;
 }
 .content .content-figure {
   @apply my-8 text-center;

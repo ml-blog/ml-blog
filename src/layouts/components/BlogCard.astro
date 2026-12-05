@@ -43,14 +43,15 @@ const summary = description || plainify(data.body?.slice(0, Number(summary_lengt
       {title}
     </a>
   </h3>
-  <ul class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-    <li>
+  {/* 한 줄에 다 들어오게: 분야 이름만 길면 "…" 로 줄인다 */}
+  <ul class="mb-4 flex items-center gap-x-3 whitespace-nowrap text-sm leading-relaxed">
+    <li class="shrink-0">
       <a href={`/crew/${author}`}>
         <AuthorAvatar id={author} name={authorName(authors, author)} class="mr-1 -mt-0.5 inline-block h-5 w-5 align-middle" smooth />
         {authorName(authors, author)}
       </a>
     </li>
-    <li>
+    <li class="min-w-0 truncate" title={categories.map((c: string) => humanize(c)).join(", ")}>
       <FaRegFolder className={"mr-1.5 -mt-0.5 inline-block"} />
       {
         categories.map((category: string, index: number) => (
@@ -61,8 +62,8 @@ const summary = description || plainify(data.body?.slice(0, Number(summary_lengt
         ))
       }
     </li>
-    {date && <li>{dateFormat(date)}</li>}
-    <li><FeatureSlot name="card-meta" post={data} /></li>
+    {date && <li class="shrink-0">{dateFormat(date)}</li>}
+    <li class="shrink-0"><FeatureSlot name="card-meta" post={data} /></li>
   </ul>
   <p class="break-keep text-sm leading-relaxed text-text-light dark:text-darkmode-text-light">{summary}</p>
 </div>
