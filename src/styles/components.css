@@ -273,6 +273,10 @@ body {
   overflow-wrap: break-word;
 }
 
+/* 데스크톱 본문 문단 행간 1.75 (목록과 같게. prose-p:text-base 가 1.5 로 덮어써서 다시 정한다) */
+.content p {
+  line-height: 1.75;
+}
 /* 휴대폰 본문 행간 1.94 (데스크톱보다 넉넉하게) */
 @media (max-width: 767.98px) {
   .content p,
