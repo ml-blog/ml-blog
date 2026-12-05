@@ -4,6 +4,17 @@
 
 **사이트: https://ml-blog.github.io/**
 
+| 메뉴 | 주소 | 하는 일 |
+| --- | --- | --- |
+| Home | `/` | 소개, 이번 주에 읽을 논문, 리뷰 기록(잔디), 크루 |
+| Crew | `/crew` | 참여자 소개. 각자 페이지(`/crew/<id>`)에 그 사람의 소개·요즘 듣는 음악·리뷰 |
+| Papers | `/blog` | 논문 리뷰 목록. 분야(`/categories`)·태그(`/tags`)·사람(`/blog/author/<id>`)별로도 |
+| 검색 | `/search` | 제목·분야·태그·본문 검색. 헤더의 돋보기나 `Cmd/Ctrl + K` |
+| Town | `/town` | 글을 둘러보는 픽셀 마을 |
+| Write | `/write` | 웹에서 글쓰기·프로필 등록 |
+
+글 페이지에는 목차, 리뷰한 논문 정보, 읽기 진행 막대, 좋아요·공유, 댓글(GitHub 계정), 같은 사람의 이전/다음 글이 있어요.
+
 ## 웹에서 쓰기 (Write)
 
 글쓰기·프로필 등록은 사이트의 **[Write](https://ml-blog.github.io/write/)** 화면에서 합니다. 파일을 직접 고칠 필요가 없어요.
@@ -82,7 +93,18 @@
 - **📚 도서관**: 분야마다 책장이 있고, 열람석에 앉으면 읽을 논문을 추천해 줍니다 (`R` 다른 추천, `Esc` 일어나기).
 - **🧪 실험실**: 의견 게시판. GitHub 계정으로 남긴 의견은 저장소 Discussions에 저장되어 모두에게 보입니다 (글 아래 댓글도 같아요).
 - **🏠 참여자 연구실**: 참여자마다 자동으로 생기고, 뒷벽에 그 사람의 글이 붙습니다. 화이트보드 메모는 각자의 브라우저에만 저장돼요.
-- 연구실 건물 색·방 안 꾸미기는 [src/participants/README.md](src/participants/README.md)를 보세요.
+
+### 내 연구실 꾸미기
+
+연구실은 **내 폴더 안 파일만** 고쳐서 꾸밉니다. 다른 사람 연구실이나 마을 코드는 건드리지 않아요.
+
+| 파일 | 하는 일 |
+| --- | --- |
+| `src/participants/<id>/lab.ts` | 연구실 이름·건물 색, 벽·바닥 색과 바닥 무늬, 방 크기, 가구(책상·소파·스탠드·화분…), 벽 장식(창문·액자·시계·포스터), 직접 그리기 |
+| `src/participants/<id>/lab/` | 액자·포스터·그림 가구에 쓸 그림 파일 (`lab.ts` 에는 파일 이름만) |
+
+`pnpm dev` 를 켜고 `http://localhost:4321/town?lab=<id>` 를 열면 바로 내 연구실 안에서 시작해서, 저장할 때마다 확인할 수 있어요.
+항목과 예시는 [src/participants/README.md](src/participants/README.md)와 템플릿 `src/participants/_template/lab.ts` 를 보세요.
 
 ## 관리자용
 
@@ -100,7 +122,7 @@ pnpm dev
 
 | 명령 | 하는 일 |
 | --- | --- |
-| `pnpm dev` | `http://localhost:4321/`에서 미리 보기 |
+| `pnpm dev` | `http://localhost:4321/`에서 미리 보기 (`/town?lab=<id>` 내 연구실, 주소 뒤 `?loader` 로딩 화면) |
 | `pnpm check:content` | 글·프로필 형식 검사 (`→` 뒤가 고치는 방법). 배포 때도 돌아요 |
 | `pnpm paper:fill` | 글의 논문 링크로 비어 있는 제목·저자·연도·학회 채우기 |
 | `pnpm check` · `pnpm build` | 코드 타입 검사 · 배포용 빌드 |
@@ -114,7 +136,8 @@ Write 화면이 하는 일은 모두 파일 수정이라, git으로 직접 고�
 | --- | --- |
 | 논문 리뷰 | `src/content/blog/<id>/<글 주소>.md` (+ 그림 `img/`). 내 폴더의 `_template.md` 주석을 참고 |
 | 참여자 소개 | `src/content/authors/<id>.md` (이름, 소개, `email`, `music`, `social`) |
-| 아바타·인사말·연구실 | `src/participants/<id>/profile.json` (`avatar: { "preset", "background" }`, `joined`, `lab`) |
+| 아바타·인사말 | `src/participants/<id>/profile.json` (`avatar: { "preset", "background" }`, `joined`, `greeting`, `now_reading`) |
+| 마을 연구실 꾸미기 | `src/participants/<id>/lab.ts` + 그림 `lab/` (위 "내 연구실 꾸미기") |
 | 이번 주 논문 | `src/content/homepage/-index.md`의 `this_week` |
 | 사이트 설정 | `src/config/` (`features.json`: 댓글 giscus·Write·마을 설정, `menu.json`: 메뉴) |
 
