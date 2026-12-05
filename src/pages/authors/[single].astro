@@ -34,7 +34,7 @@ const mine = sortByDate(posts.filter((post) => post.data.author === author.id));
     <div class="container">
       <div class="row justify-center border-b border-border pb-14 dark:border-darkmode-border">
         <div class="text-center lg:col-6">
-          <AuthorAvatar id={author.id} name={title} class="mx-auto mb-8 h-[192px] w-[192px]" />
+          <AuthorAvatar id={author.id} name={title} class="mx-auto mb-6 h-[128px] w-[128px]" />
           <h1 class="brand-title h3 mb-2">{title}</h1>
           {description && <p class="mb-6 text-text-light">{description}</p>}
           <div class="content mb-6">

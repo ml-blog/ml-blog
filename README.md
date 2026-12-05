@@ -16,10 +16,10 @@
 
 | 탭 | 하는 일 |
 | --- | --- |
-| 🙋 프로필 등록 / 내 프로필 | 이름·한 줄 소개·인사말·음악·자기소개, 프로필 사진(아바타)과 배경색. 처음 저장하면 About과 마을 연구실에 내가 생깁니다 |
-| 📄 새 리뷰 | 논문 링크(arXiv·DOI)를 넣고 **링크로 채우기** → 제목·저자·연도 자동. 그림을 고르면 본문에 들어가고, 썸네일도 고를 수 있어요 (비우면 본문 첫 그림) |
-| ✏️ 내 글 고치기 | 내가 올린 글을 Markdown 그대로 고치고 그림을 더합니다 |
-| 📌 이번 주 논문 | 홈과 마을 광장 게시판의 "이번 주에 읽을 논문" |
+| 프로필 등록 / 내 프로필 | 이름·한 줄 소개·인사말·음악·자기소개, 프로필 사진(아바타)과 배경색. 처음 저장하면 About과 마을 연구실에 내가 생깁니다 |
+| 새 리뷰 | 논문 링크(arXiv·DOI)를 넣고 **링크로 채우기** → 제목·저자·연도 자동. 그림을 고르면 본문에 들어가고, 썸네일도 고를 수 있어요 (비우면 본문 첫 그림) |
+| 내 글 고치기 | 내가 올린 글을 Markdown 그대로 고치고 그림을 더합니다 |
+| 이번 주 논문 | 홈과 마을 광장 게시판의 "이번 주에 읽을 논문" |
 
 저장하면 저장소에 커밋 하나로 올라가고, GitHub Actions가 검사·빌드·배포를 해서 **1~2분 뒤** 사이트에 반영됩니다. 반영이 안 되면 저장소의 Actions 탭에서 `✖` 줄을 확인하세요.
 
@@ -58,8 +58,8 @@
     <td align="center"><img src="public/avatars/round/thinker.png" width="72" height="72" alt="사색가" /><br /><code>thinker</code><br />사색가</td>
     <td align="center"><img src="public/avatars/round/sporty.png" width="72" height="72" alt="활동가" /><br /><code>sporty</code><br />활동가</td>
     <td align="center"><img src="public/avatars/round/explorer.png" width="72" height="72" alt="탐험가" /><br /><code>explorer</code><br />탐험가</td>
-    <td align="center"><img src="public/avatars/round/reader.png" width="72" height="72" alt="독서가" /><br /><code>reader</code><br />독서가</td>
     <td align="center"><img src="public/avatars/round/barista.png" width="72" height="72" alt="커피 한 잔" /><br /><code>barista</code><br />커피 한 잔</td>
+    <td align="center"><img src="public/avatars/round/hiker.png" width="72" height="72" alt="등산가" /><br /><code>hiker</code><br />등산가</td>
   </tr>
 </table>
 

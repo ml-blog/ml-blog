@@ -6,6 +6,13 @@
 // 한 번 저장 = 커밋 하나. 커밋되면 GitHub Actions 가 검사·빌드·배포를 한다 (1~2분).
 import { slug } from "github-slugger";
 import { AVATAR_PRESETS, BACKGROUNDS, PRESET_IDS, TOWN_ME_KEY, bgColor, presetPhotoUrl } from "@/features/town/avatar";
+import kitPrompt from "@/avatars/avatar-generation-kit/prompt.md?raw";
+
+// 아바타 생성 키트 프롬프트에서 사람이 AI에 붙여 넣을 부분만 (Character brief ~ Negative constraints)
+const AVATAR_PROMPT = (() => {
+  const body = kitPrompt.slice(kitPrompt.indexOf("## Character brief"), kitPrompt.indexOf("## Batch workflow")).trim();
+  return `Use the attached image as the visual style reference.\n\n${body}\n`;
+})();
 
 export type WriterAuthor = {
   id: string;
@@ -285,10 +292,10 @@ export function mountWriter(el: HTMLElement, data: WriterData) {
   const tabs = () => `<div class="writer-tabs" role="tablist">
       ${(
         [
-          ["post", "📄 새 리뷰"],
-          ["edit", "✏️ 내 글 고치기"],
-          ["week", "📌 이번 주 논문"],
-          ["profile", me() ? "🙋 내 프로필" : "🙋 프로필 등록"],
+          ["post", "새 리뷰"],
+          ["edit", "내 글 고치기"],
+          ["week", "이번 주 논문"],
+          ["profile", me() ? "내 프로필" : "프로필 등록"],
         ] as const
       )
         .map(([k, l]) => `<button type="button" role="tab" data-w-tab="${k}" aria-selected="${tab === k}">${l}</button>`)
@@ -416,7 +423,15 @@ export function mountWriter(el: HTMLElement, data: WriterData) {
             <span style="background:${esc(b.color)}"></span></label>`,
         ).join("")}
       </div>
-      <p class="writer-help">새 캐릭터가 필요하면 저장소 관리자에게 부탁하세요 (README 의 "새 아바타 후보 만들기").</p>
+      <details class="writer-help-box">
+        <summary>마음에 드는 캐릭터가 없나요? 내 AI로 만들기</summary>
+        <ol>
+          <li><a href="/avatars/reference.png" download="ml-blog-avatar-reference.png">기준 그림</a>을 내려받습니다. 지금 후보들의 그림체예요.</li>
+          <li><button type="button" class="writer-link" data-w-copy-prompt>프롬프트 복사</button> 를 누르고, "Character brief" 의 <code>{{…}}</code> 칸만 원하는 모습(이름·머리·옷·소품·동그라미 색)으로 바꿉니다.</li>
+          <li>ChatGPT·Gemini 같은 이미지 생성 AI에 기준 그림을 첨부하고 프롬프트를 붙여 넣습니다. 그림체가 기준 그림과 다르면 다시 만들어 달라고 하세요.</li>
+          <li>받은 그림(정사각형 PNG, 한 장에 한 명)을 저장소 관리자에게 보내면 후보로 넣어 줍니다. 들어가면 여기서 고를 수 있어요.</li>
+        </ol>
+      </details>
     </fieldset>`;
   };
 
@@ -711,6 +726,11 @@ export function mountWriter(el: HTMLElement, data: WriterData) {
       } finally {
         btn.disabled = false;
       }
+    } else if (t.closest("[data-w-copy-prompt]")) {
+      const btn = t.closest<HTMLButtonElement>("[data-w-copy-prompt]")!;
+      await navigator.clipboard.writeText(AVATAR_PROMPT);
+      btn.textContent = "복사했어요";
+      setTimeout(() => (btn.textContent = "프롬프트 복사"), 2000);
     } else if (t.closest("[data-w-unupload]")) {
       const i = Number(t.closest<HTMLElement>("[data-w-unupload]")!.dataset.wUnupload);
       const form = t.closest("form")!;
