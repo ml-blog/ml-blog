@@ -18,7 +18,7 @@ const authors = await getAuthorMap();
 const summary = description || plainify(data.body?.slice(0, Number(summary_length)) ?? "");
 ---
 
-<div class="bg-body dark:bg-darkmode-body">
+<div class="post-card group bg-body dark:bg-darkmode-body">
   {/* 이미지 비율과 상관없이 썸네일 칸은 항상 같은 크기. 칸을 꽉 채우도록 확대(cover)한다 */}
   <a
     href={`/${blog_folder}/${data.id}`}
@@ -28,7 +28,7 @@ const summary = description || plainify(data.body?.slice(0, Number(summary_lengt
     {
       image && (
         <ImageMod
-          class="h-full w-full object-cover"
+          class="post-card-img h-full w-full object-cover"
           src={image}
           alt={title}
           width={600}
@@ -39,7 +39,7 @@ const summary = description || plainify(data.body?.slice(0, Number(summary_lengt
     }
   </a>
   <h3 class="mb-3 break-keep text-xl leading-snug">
-    <a href={`/${blog_folder}/${data.id}`}>
+    <a href={`/${blog_folder}/${data.id}`} class="post-card-title">
       {title}
     </a>
   </h3>

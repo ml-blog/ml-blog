@@ -1,11 +1,12 @@
 // 건물 안: 도서관 · 실험실 · 참여자 연구실
-import { DEFAULT_LAB, FOOTPRINT, labConfig, type FurnitureType, type LabConfig } from "./lab";
+import { DECOR_SIZE, DEFAULT_LAB, FOOTPRINT, labConfig, labImage, type DecorType, type FurnitureType, type LabConfig } from "./lab";
 import type { Building, Interactable, Rect, Seat, TownAuthor, TownPost } from "./types";
 import { T, postsByCategory } from "./world";
 
 // 방 안 물건. lab.ts 의 가구 종류 + 도서관·실험실 전용 물건
 export type ItemType =
   | FurnitureType
+  | Exclude<DecorType, "window"> // 연구실 벽 장식 (액자·시계·포스터)
   | "catshelf" // 도서관 카테고리 책장
   | "readtable" // 도서관 열람 테이블
   | "kiosk" // 논문 검색대
@@ -15,7 +16,7 @@ export type ItemType =
   | "fridge"
   | "opinion"; // 의견 게시판
 
-export type RoomItem = { type: ItemType; rect: Rect; color?: string; label?: string };
+export type RoomItem = { type: ItemType; rect: Rect; color?: string; label?: string; image?: string };
 
 export type Room = {
   kind: Building["kind"];
@@ -29,6 +30,7 @@ export type Room = {
   wallH: number;
   wall: string;
   floor: string;
+  floorStyle: "wood" | "tile" | "plain";
   config: LabConfig;
   furniture: RoomItem[];
   board: Rect | null; // 연구실 코르크 게시판
@@ -41,7 +43,7 @@ export type Room = {
   spawn: { x: number; y: number };
 };
 
-const WALL_ITEMS: ItemType[] = ["window", "flaskshelf"];
+export const WALL_ITEMS: ItemType[] = ["window", "flaskshelf", "frame", "clock", "poster"];
 
 // 방 틀: 크기, 벽, 출입문
 function frame(b: Building, wT: number, hT: number, wallPx: number, extra: Partial<Room>): Room {
@@ -60,6 +62,7 @@ function frame(b: Building, wT: number, hT: number, wallPx: number, extra: Parti
     wallH: wallPx,
     wall: "#f6eedf",
     floor: "#dcb98c",
+    floorStyle: b.kind === "exp" ? "tile" : "wood",
     config: {},
     furniture: [],
     board: null,
@@ -81,8 +84,8 @@ function frame(b: Building, wT: number, hT: number, wallPx: number, extra: Parti
   };
 }
 
-function place(room: Room, type: ItemType, rect: Rect, opts: { solid?: boolean; color?: string; label?: string } = {}) {
-  room.furniture.push({ type, rect, color: opts.color, label: opts.label });
+function place(room: Room, type: ItemType, rect: Rect, opts: { solid?: boolean; color?: string; label?: string; image?: string } = {}) {
+  room.furniture.push({ type, rect, color: opts.color, label: opts.label, image: opts.image });
   if (opts.solid ?? !WALL_ITEMS.includes(type)) room.solids.push(rect);
 }
 
@@ -192,16 +195,18 @@ export function buildLab(b: Building, minW: number, minH: number): Room {
   const maxCols = Math.max(3, Math.floor((Math.max(18, minW / T) - 8) * (T / PW)));
   const cols = Math.max(1, Math.min(n, maxCols));
   const rows = Math.max(1, Math.ceil(n / cols));
-  const wT = Math.max(16, (cols * PW) / T + 6, minW / T);
+  const size = cfg.size ?? {};
+  const wT = Math.max(16, (cols * PW) / T + 6, minW / T, Math.min(80, size.w ?? 0));
   const boardW = cols * PW + 16;
   const boardH = rows * PH + 12;
   const boardY = 36;
   const wallH = n ? Math.max(T * 4, Math.ceil((boardY + boardH + 22) / T) * T) : T * 4;
-  const hT = Math.max(wallH / T + 9, minH / T);
+  const hT = Math.max(wallH / T + 9, minH / T, Math.min(60, size.h ?? 0));
   const room = frame(b, wT, hT, wallH, {
     config: cfg,
     wall: cfg.wall ?? DEFAULT_LAB.wall,
     floor: cfg.floor ?? DEFAULT_LAB.floor,
+    floorStyle: cfg.floorStyle ?? "wood",
   });
   const W = room.w;
   const H = room.h;
@@ -221,11 +226,34 @@ export function buildLab(b: Building, minW: number, minH: number): Room {
     });
   }
 
+  // 뒷벽 장식: 벽 안에 들어오게 맞추고, 논문 게시판과 겹치면 옆으로 비켜 둔다
+  for (const d of cfg.decor ?? []) {
+    const ds = DECOR_SIZE[d.type];
+    if (!ds) {
+      console.warn(`[town] ${author.id}/lab.ts: 없는 벽 장식 종류 "${d.type}"`);
+      continue;
+    }
+    const w = Math.min((d.w ?? ds.w) * T, W - 16);
+    const h = Math.min((d.h ?? ds.h) * T, wallH - 44);
+    let x = Math.max(8, Math.min(W - 8 - w, W / 2 + d.x * T - w / 2));
+    const y = Math.max(10, Math.min(wallH - 40 - h, d.y * T));
+    const bd = room.board;
+    if (bd && x < bd.x + bd.w + 14 && x + w > bd.x - 14 && y < bd.y + bd.h + 8) {
+      x = x + w / 2 < bd.x + bd.w / 2 ? bd.x - 14 - w : bd.x + bd.w + 14;
+      x = Math.max(8, Math.min(W - 8 - w, x));
+    }
+    place(room, d.type, { x, y, w, h }, { solid: false, color: d.color, label: d.text, image: labImage(author.id, d.image) });
+  }
+
   for (const f of cfg.furniture ?? DEFAULT_LAB.furniture) {
     const fp = FOOTPRINT[f.type];
-    if (!fp) continue;
-    const w = (f.type === "rug" && f.w ? f.w : fp.w) * T;
-    const h = (f.type === "rug" && f.h ? f.h : fp.h) * T;
+    if (!fp) {
+      console.warn(`[town] ${author.id}/lab.ts: 없는 가구 종류 "${f.type}"`);
+      continue;
+    }
+    const sized = f.type === "rug" || f.type === "image";
+    const w = Math.min((sized && f.w ? f.w : fp.w) * T, W - 16);
+    const h = Math.min((sized && f.h ? f.h : fp.h) * T, H - wallH - T * 3);
     let x = Math.max(8, Math.min(W - 8 - w, W / 2 + f.x * T));
     // 화이트보드가 논문 게시판 바로 아래를 막으면 게시판 오른쪽으로 비켜 둔다
     if (f.type === "whiteboard" && room.board) {
@@ -234,7 +262,11 @@ export function buildLab(b: Building, minW: number, minH: number): Room {
     }
     const y = Math.max(wallH + (f.type === "rug" ? 0 : 6), Math.min(H - T * 2.6 - h, wallH + f.y * T));
     const rect = { x, y, w, h };
-    place(room, f.type, rect, { solid: fp.solid, color: f.color });
+    place(room, f.type, rect, {
+      solid: f.type === "image" ? (f.solid ?? true) : fp.solid,
+      color: f.color,
+      image: f.type === "image" ? labImage(author.id, f.image) : undefined,
+    });
     if (f.type === "whiteboard") room.interactables.push({ kind: "memo", rect, lab: author.id });
     if (f.type === "desk") addSeat(room, { x: x + w / 2, y: y + h + 15, scope: author.id });
     if (f.type === "table") tableSeats(room, rect, 3, author.id);

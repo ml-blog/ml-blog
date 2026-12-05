@@ -1157,7 +1157,9 @@ export function mountTown(root: HTMLElement): () => void {
       for (const f of r.furniture) {
         if (f.type === "rug" || f.type === "window" || f.type === "flaskshelf") continue;
         const isFocus = focused((x) => x.rect === f.rect);
-        list.push({ y: f.rect.y + f.rect.h, fn: () => drawItem(g, f, r, { night: phase.night, t, focused: isFocus, memos: f.type === "whiteboard" ? boardMemos : undefined }) });
+        // 벽 장식(액자·시계·포스터)은 벽에 붙어 있으니 맨 먼저 그린다
+        const onWall = f.type === "frame" || f.type === "clock" || f.type === "poster";
+        list.push({ y: onWall ? -1 : f.rect.y + f.rect.h, fn: () => drawItem(g, f, r, { night: phase.night, t, focused: isFocus, memos: f.type === "whiteboard" ? boardMemos : undefined }) });
       }
     } else {
       drawBackdrop(bg);
@@ -1171,7 +1173,7 @@ export function mountTown(root: HTMLElement): () => void {
               ? drawLibrary(g, b.rect, phase.night, isFocus)
               : b.kind === "exp"
                 ? drawExp(g, b.rect, t, phase.night, isFocus)
-                : drawLab(g, b.rect, b.color, b.author!.name, phase.night, isFocus),
+                : drawLab(g, b.rect, b.color, b.label, phase.night, isFocus),
         });
       }
       list.push({ y: world.board.y + world.board.h, fn: () => drawBoard(g, world.board, focused((f) => f.kind === "board"), data.thisWeek?.paper) });
@@ -1315,6 +1317,16 @@ export function mountTown(root: HTMLElement): () => void {
     for (const pr of samePeers()) dot(pr.rx, pr.ry, shade(pictureOf(pr.look).bg, -0.35), 2.5);
     dot(player.x, player.y, "#3b2d26", 3.5);
   };
+
+  // /town?lab=<참여자 id> 로 열면 그 연구실 안에서 시작한다 (lab.ts 고치면서 바로 보기)
+  const startLab = new URLSearchParams(location.search).get("lab");
+  const startAt = startLab && world.buildings.find((b) => b.kind === "lab" && b.author?.id === startLab);
+  if (startAt) {
+    lastBuilding = startAt;
+    player.x = startAt.door.x;
+    player.y = startAt.door.y + T * 1.1;
+    enter(startAt);
+  }
 
   raf = requestAnimationFrame(step);
   canvas.focus({ preventScroll: true });

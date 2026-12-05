@@ -1,5 +1,6 @@
 import type { Building, Interactable, Rect, TownData, TownPost } from "./types";
 import avatarList from "../../avatars/avatars.json";
+import { labConfig } from "./lab";
 
 export const T = 32; // 타일 한 칸(px)
 
@@ -45,7 +46,7 @@ export function hash(str: string) {
 const LAB_COLORS = ["#8f7bc8", "#6f8fd0", "#c27ba0", "#6aa58a", "#d08f5b", "#7c8597"];
 
 // 연구실 건물 색: 프로필 캐릭터의 배경색(연한 파스텔)과 같은 색조를 마을 건물처럼 진하고 또렷하게.
-// profile.json 의 lab.color 를 적으면 그 색을 그대로 쓴다.
+// lab.ts 의 color, 그다음 profile.json 의 lab.color 를 적으면 그 색을 그대로 쓴다.
 const hexToHsl = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
   const max = Math.max(r, g, b);
@@ -76,7 +77,8 @@ const avatarBg = (look?: Record<string, string>) => {
   return avatarList.backgrounds.find((b) => b.id === preset)?.color ?? preset;
 };
 export const labColorOf = (a: { id: string; look?: Record<string, string>; lab?: { color?: string } }) => {
-  if (a.lab?.color) return a.lab.color;
+  const own = labConfig(a.id).color ?? a.lab?.color;
+  if (own && /^#[0-9a-f]{6}$/i.test(own)) return own;
   const bg = avatarBg(a.look);
   if (!bg || !/^#[0-9a-f]{6}$/i.test(bg)) return LAB_COLORS[hash(a.id) % LAB_COLORS.length];
   const { h, s } = hexToHsl(bg);
@@ -173,7 +175,7 @@ export function buildWorld(data: TownData): World {
       id: `lab:${a.id}`,
       rect,
       door: { x: rect.x + rect.w / 2, y: rect.y + rect.h },
-      label: `${a.name} 연구실`,
+      label: labConfig(a.id).name?.trim() || `${a.name} 연구실`,
       color: labColorOf(a),
       author: a,
       posts: data.posts.filter((p) => p.author === a.id),

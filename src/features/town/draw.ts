@@ -393,7 +393,7 @@ export function drawExp(ctx: Ctx, r: Rect, t: number, night: boolean, focused: b
 }
 
 // 참여자 연구실: 단순한 집 모양
-export function drawLab(ctx: Ctx, r: Rect, color: string, name: string, night: boolean, focused: boolean) {
+export function drawLab(ctx: Ctx, r: Rect, color: string, label: string, night: boolean, focused: boolean) {
   const { x, y, w, h } = r;
   const cx = x + w / 2;
   const wallTop = y + 50;
@@ -413,7 +413,8 @@ export function drawLab(ctx: Ctx, r: Rect, color: string, name: string, night: b
   ctx.restore();
   for (const wx of [x + 22, x + w - 22 - 26]) windowPane(ctx, wx, wallTop + 18, 26, 22, night);
   door(ctx, cx, bottom, 26, 40, shade(color, -0.22));
-  plate(ctx, cx, y + 20, `${name} 연구실`, 11, focused ? "#ffd75e" : "#fffaf0");
+  ctx.font = `800 11px ${FONT}`;
+  plate(ctx, cx, y + 20, fit(ctx, label, w + 10), 11, focused ? "#ffd75e" : "#fffaf0");
 }
 
 // ================= 광장·자연 =================
@@ -724,7 +725,9 @@ export function renderRoom(room: Room, night: boolean): HTMLCanvasElement {
   // 바닥
   ctx.fillStyle = room.floor;
   ctx.fillRect(0, wallH, W, H - wallH);
-  if (room.kind === "exp") {
+  if (room.floorStyle === "plain") {
+    // 무늬 없음
+  } else if (room.floorStyle === "tile") {
     for (let y = wallH; y < H; y += T)
       for (let x = 0; x < W; x += T)
         if ((x / T + (y - wallH) / T) % 2) {
@@ -1194,6 +1197,121 @@ function drawSofa(ctx: Ctx, r: Rect, color: string) {
   box(ctx, r.x + 18, r.y - 14, 18, 12, "#fffaf0", 4, 1.2);
 }
 
+// 참여자 lab/ 폴더 그림: 처음 부를 때 불러 두고, 다 불러오면 그때부터 그린다
+const IMG_CACHE = new Map<string, HTMLImageElement>();
+function labImg(url?: string) {
+  if (!url) return null;
+  let img = IMG_CACHE.get(url);
+  if (!img) {
+    img = new Image();
+    img.src = url;
+    IMG_CACHE.set(url, img);
+  }
+  return img.complete && img.naturalWidth ? img : null;
+}
+// 그림을 상자 안에 비율을 지켜 가운데 맞춰 그린다
+function fitImage(ctx: Ctx, img: HTMLImageElement, x: number, y: number, w: number, h: number, cover = false) {
+  const k = cover ? Math.max(w / img.naturalWidth, h / img.naturalHeight) : Math.min(w / img.naturalWidth, h / img.naturalHeight);
+  const iw = img.naturalWidth * k;
+  const ih = img.naturalHeight * k;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  ctx.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih);
+  ctx.restore();
+}
+
+function drawLampItem(ctx: Ctx, r: Rect, color: string, night: boolean) {
+  const cx = r.x + r.w / 2;
+  groundShadow(ctx, cx, r.y + r.h, 10, 4);
+  ellipse(ctx, cx, r.y + r.h - 2, 9, 4, "#5c5048", 1.5);
+  ctx.fillStyle = "#5c5048";
+  ctx.fillRect(cx - 1.5, r.y - 44, 3, 44 + r.h - 4);
+  if (night) {
+    const g = ctx.createRadialGradient(cx, r.y - 44, 2, cx, r.y - 44, 40);
+    g.addColorStop(0, "rgba(255,230,150,0.55)");
+    g.addColorStop(1, "rgba(255,230,150,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - 40, r.y - 84, 80, 80);
+  }
+  poly(ctx, [[cx - 13, r.y - 36], [cx + 13, r.y - 36], [cx + 8, r.y - 56], [cx - 8, r.y - 56]], color, 1.5);
+}
+
+function drawImageItem(ctx: Ctx, f: RoomItem) {
+  const r = f.rect;
+  const img = labImg(f.image);
+  // 바닥에 서 있는 그림: 발자리(rect) 위로 그림 높이만큼 세운다
+  const top = r.y + r.h - r.w * (img ? img.naturalHeight / img.naturalWidth : 1);
+  groundShadow(ctx, r.x + r.w / 2, r.y + r.h, r.w / 2.4, 5);
+  if (img) ctx.drawImage(img, r.x, top, r.w, r.y + r.h - top);
+  else box(ctx, r.x, r.y, r.w, r.h, "rgba(255,255,255,0.4)", 4, 1);
+}
+
+function drawFrame(ctx: Ctx, f: RoomItem) {
+  const r = f.rect;
+  box(ctx, r.x - 4, r.y - 4, r.w + 8, r.h + 8, f.color ?? "#7a5233", 3);
+  ctx.fillStyle = "#fdf8ee";
+  ctx.fillRect(r.x, r.y, r.w, r.h);
+  const img = labImg(f.image);
+  if (img) fitImage(ctx, img, r.x, r.y, r.w, r.h, true);
+  else {
+    // 그림이 없으면 작은 풍경화
+    ctx.fillStyle = "#bfe0f2";
+    ctx.fillRect(r.x, r.y, r.w, r.h * 0.6);
+    poly(ctx, [[r.x, r.y + r.h], [r.x + r.w * 0.35, r.y + r.h * 0.35], [r.x + r.w * 0.7, r.y + r.h]], "#7fae5a", 0);
+    poly(ctx, [[r.x + r.w * 0.4, r.y + r.h], [r.x + r.w * 0.75, r.y + r.h * 0.5], [r.x + r.w, r.y + r.h]], "#5f9450", 0);
+  }
+}
+
+function drawPoster(ctx: Ctx, f: RoomItem) {
+  const r = f.rect;
+  const bg = f.color ?? "#fff7e0";
+  ctx.save();
+  ctx.translate(r.x + r.w / 2, r.y + r.h / 2);
+  ctx.rotate(-0.03);
+  ctx.translate(-r.w / 2, -r.h / 2);
+  box(ctx, 0, 0, r.w, r.h, bg, 2, 1.5);
+  const img = labImg(f.image);
+  if (img) fitImage(ctx, img, 3, 3, r.w - 6, r.h - 6);
+  else if (f.label) {
+    ctx.fillStyle = shade(bg, -0.6);
+    ctx.font = `800 11px ${FONT}`;
+    ctx.textAlign = "center";
+    const lines = wrap(ctx, f.label, r.w - 10).slice(0, Math.max(1, Math.floor((r.h - 8) / 14)));
+    const y0 = r.h / 2 - ((lines.length - 1) * 14) / 2 + 4;
+    lines.forEach((l, i) => ctx.fillText(l, r.w / 2, y0 + i * 14));
+  }
+  // 압정
+  ellipse(ctx, r.w / 2, 4, 3, 3, "#e0505e", 1);
+  ctx.restore();
+}
+
+function drawClock(ctx: Ctx, f: RoomItem, t: number) {
+  const r = f.rect;
+  const x = r.x + r.w / 2;
+  const y = r.y + r.h / 2;
+  const rad = Math.min(r.w, r.h) / 2 - 2;
+  ellipse(ctx, x, y, rad, rad, "#ffffff", 0);
+  ctx.strokeStyle = f.color ?? OL;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(x, y, rad, 0, Math.PI * 2);
+  ctx.stroke();
+  const now = new Date();
+  const hand = (a: number, len: number, w: number, col: string) => {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.sin(a) * len, y - Math.cos(a) * len);
+    ctx.stroke();
+  };
+  hand((((now.getHours() % 12) + now.getMinutes() / 60) / 12) * Math.PI * 2, rad * 0.5, 2.5, OL);
+  hand((now.getMinutes() / 60) * Math.PI * 2, rad * 0.75, 1.8, OL);
+  hand(((now.getSeconds() + (t % 1)) / 60) * Math.PI * 2, rad * 0.8, 1, "#e0505e");
+}
+
 function drawTable(ctx: Ctx, r: Rect, color: string) {
   for (let i = 0; i < 3; i++) chair(ctx, r.x + (r.w / 3) * (i + 0.5), r.y - 2, "#5c6575", true);
   floorShadow(ctx, r);
@@ -1246,6 +1364,16 @@ export function drawItem(
       return drawSofa(ctx, f.rect, c);
     case "plant":
       return drawPlant(ctx, f.rect);
+    case "lamp":
+      return drawLampItem(ctx, f.rect, f.color ?? "#f3d27a", o.night);
+    case "image":
+      return drawImageItem(ctx, f);
+    case "frame":
+      return drawFrame(ctx, f);
+    case "poster":
+      return drawPoster(ctx, f);
+    case "clock":
+      return drawClock(ctx, f, o.t);
   }
 }
 

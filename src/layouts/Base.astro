@@ -1,4 +1,5 @@
 ---
+import PageLoader from "@/components/PageLoader.astro";
 import TwSizeIndicator from "@/components/TwSizeIndicator.astro";
 import config from "@/config/config.json";
 import theme from "@/config/theme.json";
@@ -178,6 +179,7 @@ const { title, meta_title, description, image, noindex, canonical } =
       <slot />
     </main>
     <Footer />
+    <PageLoader />
     <TwSizeIndicator />
   </body>
 </html>

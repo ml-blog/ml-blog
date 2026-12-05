@@ -23,15 +23,16 @@ const slotProps = { post: current, posts, headings };
 ---
 
 <ParticipantTheme id={author} />
+<div class="reading-progress" aria-hidden="true"><span></span></div>
 <section class="section pt-7" data-participant={author}>
   <div class="container">
     <div class="row justify-center">
       <article class="lg:col-10">
-        <h1 set:html={markdownify(title)} class="mb-4 break-keep text-h3-sm md:text-h2" />
-        <ul class="mb-6">
+        <h1 set:html={markdownify(title)} class="mb-4 break-keep text-h3-sm leading-[1.5] md:text-h2" />
+        <ul class="mb-6 text-sm">
           <li class="mr-4 inline-block">
             <a href={`/crew/${author}`}>
-              <AuthorAvatar id={author} name={authorName(authors, author)} class="mr-1.5 -mt-1 inline-block h-6 w-6 align-middle" smooth />
+              <AuthorAvatar id={author} name={authorName(authors, author)} class="mr-1.5 -mt-0.5 inline-block h-5 w-5 align-middle" smooth />
               {authorName(authors, author)}
             </a>
           </li>
@@ -93,3 +94,33 @@ const slotProps = { post: current, posts, headings };
 
   </div>
 </section>
+
+<script>
+  // 글 읽기 진행 막대: 본문(.content) 처음부터 끝까지 읽은 비율. 페이지를 옮겨 다녀도 다시 붙인다
+  let stop: (() => void) | undefined;
+  document.addEventListener("astro:page-load", () => {
+    stop?.();
+    const bar = document.querySelector<HTMLElement>(".reading-progress");
+    const body = document.querySelector<HTMLElement>("article .content");
+    if (!bar || !body) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const r = body.getBoundingClientRect();
+      const total = r.height - window.innerHeight * 0.6;
+      const p = total > 0 ? Math.min(1, Math.max(0, -r.top / total)) : 1;
+      bar.style.setProperty("--progress", p.toFixed(4));
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    update();
+    stop = () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      cancelAnimationFrame(frame);
+    };
+  });
+</script>

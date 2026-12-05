@@ -20,9 +20,9 @@ const authorMap = await getAuthorMap();
   <section class="home-hero">
     <div class="container">
       <div class="row items-center">
-        <div class="mb-10 lg:col-6 lg:mb-0">
-          <h1 set:html={markdownify(banner.title)} class="home-hero-title brand-title mb-5 text-h3 lg:text-h1" />
-          <p set:html={markdownify(banner.content)} class="mb-8 text-base leading-relaxed" />
+        <div class="mb-[2.125rem] lg:col-6 lg:mb-0">
+          <h1 set:html={markdownify(banner.title)} class="home-hero-title brand-title mb-[1.0625rem] text-h3 lg:text-h1" />
+          <p set:html={markdownify(banner.content)} class="mb-[1.7rem] text-base leading-relaxed" />
           <div class="flex flex-wrap gap-3">
             {
               banner.buttons.map((b) => (
@@ -43,7 +43,7 @@ const authorMap = await getAuthorMap();
       </div>
       {
         this_week?.paper && (
-          <div class="mt-8 flex flex-col gap-1 rounded-lg bg-light px-5 py-3 text-sm md:mt-10 md:flex-row md:items-center md:gap-4 dark:bg-darkmode-light">
+          <div class="mt-8 flex flex-col gap-1 rounded-lg bg-light px-5 py-3 text-sm leading-[1.57] md:mt-10 md:flex-row md:items-center md:gap-4 dark:bg-darkmode-light">
             <span class="inline-flex shrink-0 items-center gap-2 font-semibold text-text-dark dark:text-darkmode-text-dark">
               <FaBookOpen className="h-4 w-4" />
               이번 주 함께 읽는 논문
@@ -88,7 +88,7 @@ const authorMap = await getAuthorMap();
           authors.map((a) => (
             <li>
               <a href={`/crew/${a.id}`} class="group block w-[90px] text-center">
-                <AuthorAvatar id={a.id} name={a.data.title} class="mx-auto mb-3 h-[90px] w-[90px] transition group-hover:scale-105" />
+                <AuthorAvatar id={a.id} name={a.data.title} class="avatar-hop mx-auto mb-3 h-[90px] w-[90px]" />
                 <span class="block truncate font-semibold text-text-dark dark:text-darkmode-text-dark">{a.data.title}</span>
               </a>
             </li>

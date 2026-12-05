@@ -13,29 +13,25 @@ const host = paper?.url ? new URL(paper.url).host.replace("www.", "") : "";
 {
   paper && (
     <aside class="paper-box mb-8 rounded-lg border border-border bg-light p-5 dark:border-darkmode-border dark:bg-darkmode-light">
-      <div class="flex items-start gap-4">
-        <FaRegFileLines className="mt-1 h-5 w-5 shrink-0 text-text-light" />
-        <div class="min-w-0">
-          <p class="mb-1 text-xs font-semibold uppercase tracking-wider text-text-light">
-            리뷰한 논문
-          </p>
-          <p class="mb-1 font-semibold text-text-dark dark:text-darkmode-text-dark">
-            {paper.title ?? paper.url}
-          </p>
-          {meta && <p class="text-sm">{meta}</p>}
-          {paper.url && (
-            <a
-              href={paper.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold underline underline-offset-4"
-            >
-              원문 보기 ({host})
-              <FaArrowUpRightFromSquare className="h-3 w-3" />
-            </a>
-          )}
-        </div>
-      </div>
+      <p class="mb-1.5 flex items-center gap-1.5 text-xs leading-[1.23] font-semibold uppercase tracking-wider text-text-light">
+        <FaRegFileLines className="h-3.5 w-3.5 shrink-0" />
+        리뷰한 논문
+      </p>
+      <p class="mb-1 leading-[1.5] font-semibold text-text-dark dark:text-darkmode-text-dark">
+        {paper.title ?? paper.url}
+      </p>
+      {meta && <p class="text-sm leading-[1.31]">{meta}</p>}
+      {paper.url && (
+        <a
+          href={paper.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="mt-2 inline-flex items-center gap-1.5 text-sm leading-[1.31] font-semibold underline underline-offset-4"
+        >
+          원문 보기 ({host})
+          <FaArrowUpRightFromSquare className="h-3 w-3" />
+        </a>
+      )}
     </aside>
   )
 }
