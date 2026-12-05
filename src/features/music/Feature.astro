@@ -8,7 +8,7 @@ const embed = toEmbed(music);
 
 {
   music && (
-    <div class="music-player mx-auto mt-7 max-w-[20rem] text-left md:max-w-[32.4rem]">
+    <div class="music-player relative left-1/2 mt-7 w-[min(32.4rem,calc(100vw-48px))] -translate-x-1/2 text-left">
       <p class="mb-3 flex items-center gap-2 text-sm font-semibold text-text-dark dark:text-darkmode-text-dark">
         <FaMusic className="h-3.5 w-3.5" /> 요즘 듣는 음악
       </p>

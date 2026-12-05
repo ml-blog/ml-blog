@@ -254,17 +254,16 @@
 
 /* 홈 제목은 나눔스퀘어 ExtraBold */
 
-/* 프로필 "요즘 듣는 음악" 플레이어: Spotify 곡 플레이어는 80px 작은 배치(앨범 그림이 높이를 꽉 채움)를 쓰고,
-   전체를 1.08배 키워 글씨가 상자에 맞게 한다 (약 86px). 폭은 그대로 맞추려고 1/1.08 로 둔다 (높이는 embed.ts) */
+/* 프로필 "요즘 듣는 음악" 플레이어: Spotify 곡 플레이어는 80px 작은 배치 (높이는 embed.ts).
+   예전엔 zoom 1.08 로 키웠는데, 휴대폰 브라우저(특히 iOS)마다 확대 계산이 달라 오른쪽 재생 버튼이 잘렸다.
+   지금은 확대 없이 상자 너비 그대로 쓴다 */
 .music-player iframe {
-  zoom: 1.08;
-  width: calc(100% / 1.08);
   display: block;
+  width: 100%;
   overflow: hidden;
 }
-/* 플레이어 상자 밖으로 넘치거나 상자 안에서 끌려 움직이지 않게 (휴대폰 폭은 Feature.astro 의 max-w) */
+/* 상자 안에서 끌려 움직이지 않게 */
 .music-player {
-  overflow: hidden;
   overscroll-behavior: contain;
 }
 
