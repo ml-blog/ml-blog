@@ -265,7 +265,7 @@ export function mountWriter(el: HTMLElement, data: WriterData) {
   const okBox = (msg: string) => (msg ? `<p class="writer-ok" role="status">${msg}</p>` : "");
 
   const renderLogin = (msg = "") => {
-    el.innerHTML = `<div class="writer-card">
+    el.innerHTML = `<div class="writer-card writer-login">
       <h2 class="writer-title">GitHub 로 로그인</h2>
       <p class="writer-text">로그인하면 논문 리뷰를 올리고 고치고, 이번 주 논문을 정하고, 내 프로필을 등록할 수 있어요.
         저장하면 <b>${esc(data.repo)}</b> 저장소에 바로 커밋되고 1~2분 뒤 사이트에 반영돼요.</p>

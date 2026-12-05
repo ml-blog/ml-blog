@@ -34,8 +34,6 @@ if (!data) return Astro.redirect("/404");
     --w-text: var(--color-text);
     --w-dark: var(--color-text-dark);
     --w-muted: var(--color-text-light);
-    max-width: 46rem;
-    margin: 0 auto;
     color: var(--w-text);
   }
   .dark .writer {
@@ -49,6 +47,11 @@ if (!data) return Astro.redirect("/404");
   .writer-card {
     display: grid;
     gap: 1.25rem;
+  }
+  /* 로그인 화면은 입력 칸 하나라 좁게, 가운데 (휴대폰에서는 화면 폭 그대로) */
+  .writer-login {
+    max-width: 32rem;
+    margin: 0 auto;
   }
   .writer-title {
     font-size: 1.25rem;
