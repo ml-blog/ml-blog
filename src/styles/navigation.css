@@ -64,3 +64,85 @@
     }
   }
 }
+
+/* ---------- 휴대폰·태블릿 메뉴 (lg 미만) ----------
+   헤더 바로 아래에 겹쳐 뜬다 (아래 화면을 밀어내지 않고 덮는다). 왼쪽 정렬 목록, 하위 메뉴는 들여쓰기만.
+   열고 닫을 때 높이가 부드럽게 늘고 줄며 나타난다. 바깥을 누르면 닫힌다 (Header.astro) */
+@media (max-width: 1023.98px) {
+  /* 닫혀 있을 때: 높이 0 으로 접어 둔다 */
+  #nav-menu {
+    @apply bg-body text-left dark:bg-darkmode-body;
+    position: absolute;
+    top: calc(100% + 1.5rem); /* 헤더 아래 여백(py-6) 바로 밑 */
+    left: 0;
+    right: 0;
+    z-index: 40;
+    display: block !important;
+    max-height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    opacity: 0;
+    /* 양옆 여백은 헤더(.container)와 같게 */
+    padding: 0 !important;
+    padding-left: inherit !important;
+    padding-right: inherit !important;
+    border-width: 0;
+    border-style: solid;
+    border-color: transparent;
+    transition:
+      max-height 0.35s cubic-bezier(0.2, 0.7, 0.3, 1),
+      padding 0.35s cubic-bezier(0.2, 0.7, 0.3, 1),
+      opacity 0.25s ease,
+      box-shadow 0.25s ease,
+      visibility 0s linear 0.35s;
+  }
+  #nav-toggle:checked ~ #nav-menu {
+    @apply border-border dark:border-darkmode-border;
+    border-top-width: 1px;
+    border-bottom-width: 1px;
+    max-height: calc(100vh - 6rem);
+    overflow-y: auto;
+    visibility: visible;
+    opacity: 1;
+    padding-top: 0.5rem !important;
+    padding-bottom: 0.75rem !important;
+    box-shadow: 0 16px 32px -20px rgba(0, 0, 0, 0.25);
+    transition:
+      max-height 0.35s cubic-bezier(0.2, 0.7, 0.3, 1),
+      padding 0.35s cubic-bezier(0.2, 0.7, 0.3, 1),
+      opacity 0.3s ease 0.05s,
+      box-shadow 0.25s ease,
+      visibility 0s;
+  }
+  #nav-menu .nav-link {
+    @apply px-0 py-2.5;
+  }
+  /* 하위 메뉴가 있는 줄: 이름은 왼쪽, 펼침 화살표는 오른쪽 끝 */
+  #nav-menu .nav-dropdown > div {
+    @apply flex w-full items-center justify-between;
+  }
+  #nav-menu .nav-dropdown > div > label {
+    @apply px-1;
+  }
+  #nav-menu .nav-dropdown > div > label svg {
+    @apply transition-transform duration-200;
+  }
+  #nav-menu .nav-dropdown > input:checked + div > label svg {
+    @apply rotate-180;
+  }
+  #nav-menu .nav-dropdown-list {
+    @apply min-w-0 rounded-none bg-transparent p-0 pb-1 pl-4 shadow-none dark:bg-transparent;
+  }
+  #nav-menu .nav-dropdown-item {
+    @apply mb-0;
+  }
+  #nav-menu .nav-dropdown-link {
+    @apply py-1.5 font-normal text-text-light dark:text-darkmode-text-light;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #nav-menu,
+  #nav-toggle:checked ~ #nav-menu {
+    transition: none !important;
+  }
+}

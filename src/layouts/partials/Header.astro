@@ -190,4 +190,16 @@ const { pathname } = Astro.url;
     if (box) box.focus();
     else location.href = "/search";
   });
+
+  // 휴대폰 메뉴: 메뉴 바깥(본문)을 누르거나 Esc 를 누르면 닫는다
+  document.addEventListener("click", (e) => {
+    const toggle = document.getElementById("nav-toggle") as HTMLInputElement | null;
+    if (!toggle?.checked) return;
+    if ((e.target as HTMLElement).closest(".navbar")) return;
+    toggle.checked = false;
+  });
+  document.addEventListener("keydown", (e) => {
+    const toggle = document.getElementById("nav-toggle") as HTMLInputElement | null;
+    if (e.key === "Escape" && toggle?.checked) toggle.checked = false;
+  });
 </script>
