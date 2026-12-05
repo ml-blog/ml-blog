@@ -3,6 +3,9 @@ const { settings = {} } = Astro.props;
 const ready = settings.repo && settings.repo_id && settings.category_id;
 ---
 
+<!-- 댓글 창 주소에 미리 연결해 두어 창이 빨리 뜨게 한다 -->
+{ready && <link rel="preconnect" href="https://giscus.app" crossorigin />}
+
 <section id="comments" class="w-full scroll-mt-24">
   <h2 class="h4 mb-6">댓글</h2>
   {
@@ -15,7 +18,13 @@ const ready = settings.repo && settings.repo_id && settings.category_id;
         data-category-id={settings.category_id}
         data-mapping={settings.mapping ?? "pathname"}
         data-lang={settings.lang ?? "ko"}
-      />
+      >
+        <!-- 댓글 창이 뜰 때까지 보이는 자리 표시 (빈칸 대신) -->
+        <div class="giscus-placeholder" aria-hidden="true">
+          <span class="giscus-placeholder-line" />
+          <span class="giscus-placeholder-btn" />
+        </div>
+      </div>
     ) : (
       <div class="rounded-lg border border-dashed border-border p-6 text-sm dark:border-darkmode-border">
         <p class="mb-1 font-semibold text-text-dark dark:text-darkmode-text-dark">
@@ -83,19 +92,40 @@ const ready = settings.repo && settings.repo_id && settings.category_id;
     return `${GISCUS}${d.lang ? `/${d.lang}` : ""}/widget?${new URLSearchParams(p)}`;
   };
 
-  const mount = () => {
-    const host = document.querySelector<HTMLElement>(".giscus-host");
-    if (!host || host.dataset.mounted) return;
+  // 창 만들기. 자리 표시는 창이 첫 높이를 알려 줄 때(= 다 그려졌을 때) 치운다
+  const create = (host: HTMLElement) => {
+    if (host.dataset.mounted) return;
     host.dataset.mounted = "1";
     const f = document.createElement("iframe");
     f.className = "giscus-frame";
     f.title = "Comments";
     f.setAttribute("scrolling", "no");
     f.setAttribute("allow", "clipboard-write");
-    f.loading = "lazy";
     f.src = srcFor(host.dataset);
-    host.replaceChildren(f);
+    // 높이 알림이 오지 않아도(오류 등) 창이 다 열리고 잠시 뒤엔 보이게 한다
+    f.addEventListener("load", () => setTimeout(() => host.classList.add("is-loaded"), 1500), { once: true });
+    host.append(f);
     frame = f;
+  };
+
+  // 화면 가까이 오기 한참 전(아래로 1500px)부터 미리 불러온다.
+  // 예전엔 브라우저 lazy 로딩에 맡겨서, 휴대폰은 댓글 칸에 거의 닿아야 불러오기 시작해 오래 빈칸이었다
+  let io: IntersectionObserver | null = null;
+  const mount = () => {
+    io?.disconnect();
+    const host = document.querySelector<HTMLElement>(".giscus-host");
+    if (!host || host.dataset.mounted) return;
+    if (!("IntersectionObserver" in window)) return create(host);
+    io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          io?.disconnect();
+          create(host);
+        }
+      },
+      { rootMargin: "1500px 0px" },
+    );
+    io.observe(host);
   };
 
   // 높이 맞추기, 로그아웃·세션 오류 처리
@@ -103,7 +133,10 @@ const ready = settings.repo && settings.repo_id && settings.category_id;
     if (e.origin !== GISCUS || !frame || e.source !== frame.contentWindow) return;
     const g = (e.data as { giscus?: { resizeHeight?: number; signOut?: boolean; error?: string } })?.giscus;
     if (!g) return;
-    if (g.resizeHeight) frame.style.height = `${g.resizeHeight}px`;
+    if (g.resizeHeight) {
+      frame.style.height = `${g.resizeHeight}px`;
+      frame.parentElement?.classList.add("is-loaded");
+    }
     if (g.signOut || (g.error && /Bad credentials|Invalid state value|State has expired/.test(g.error))) {
       localStorage.removeItem("giscus-session");
       const d = document.querySelector<HTMLElement>(".giscus-host")?.dataset;
@@ -120,10 +153,69 @@ const ready = settings.repo && settings.repo_id && settings.category_id;
 </script>
 
 <style is:global>
+  .giscus-host {
+    position: relative;
+    min-height: 150px;
+  }
   .giscus-frame {
     width: 100%;
     min-height: 150px;
     border: 0;
     color-scheme: normal;
+    display: block;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+  .giscus-host.is-loaded .giscus-frame {
+    opacity: 1;
+  }
+  /* 자리 표시: 댓글 창과 같은 크기의 옅은 상자 */
+  .giscus-placeholder {
+    position: absolute;
+    inset: 0;
+    height: 150px;
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  :root.dark .giscus-placeholder {
+    border-color: var(--color-darkmode-border);
+  }
+  .giscus-host.is-loaded .giscus-placeholder {
+    display: none;
+  }
+  .giscus-placeholder-line,
+  .giscus-placeholder-btn {
+    display: block;
+    border-radius: 999px;
+    background: var(--color-light);
+    animation: giscus-pulse 1.4s ease-in-out infinite;
+  }
+  :root.dark .giscus-placeholder-line,
+  :root.dark .giscus-placeholder-btn {
+    background: var(--color-darkmode-light);
+  }
+  .giscus-placeholder-line {
+    width: 40%;
+    height: 0.75rem;
+  }
+  .giscus-placeholder-btn {
+    width: 9rem;
+    height: 2.25rem;
+    align-self: flex-end;
+  }
+  @keyframes giscus-pulse {
+    50% {
+      opacity: 0.45;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .giscus-placeholder-line,
+    .giscus-placeholder-btn {
+      animation: none;
+    }
   }
 </style>
