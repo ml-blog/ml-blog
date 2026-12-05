@@ -25,11 +25,11 @@
   @apply mx-auto px-5 md:px-8 xl:!max-w-[1140px];
 }
 /* 그리드 플러그인의 .container 여백(0.75rem)이 위 px-5 보다 이겨서 휴대폰에서 양옆이 9px 로 너무 좁았다.
-   휴대폰(768px 미만)만 약 18px 로 넓힌다. 태블릿·데스크톱은 그대로 */
+   휴대폰(768px 미만)은 흔히 쓰는 20px 로 양옆을 같게 맞춘다. 태블릿·데스크톱은 그대로 */
 @media (max-width: 767.98px) {
   .container {
-    padding-left: 1.5rem !important;
-    padding-right: 1.5rem !important;
+    padding-left: 20px !important;
+    padding-right: 20px !important;
   }
 }
 
@@ -265,4 +265,13 @@
 body {
   word-break: keep-all;
   overflow-wrap: break-word;
+}
+
+/* 휴대폰 본문 행간: 데스크톱(1.5)의 1.2배 */
+@media (max-width: 767.98px) {
+  .content p,
+  .content li,
+  .content blockquote p {
+    line-height: 1.8;
+  }
 }

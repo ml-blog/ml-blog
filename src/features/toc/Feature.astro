@@ -1,8 +1,35 @@
 ---
-const { headings = [], variant = "desktop", settings = {} } = Astro.props;
+import katex from "katex";
+
+const { headings = [], post, variant = "desktop", settings = {} } = Astro.props;
 const min = settings.min_depth ?? 2;
 const max = settings.max_depth ?? 3;
+
+// 제목에 수식($...$)이 있으면 Astro 가 주는 text 는 KaTeX 글자가 뒤섞여 깨진다 ("Δ\DeltaΔ").
+// 그래서 글 원문(markdown)의 제목 줄을 순서대로 찾아, 수식 부분만 KaTeX 로 다시 그린다.
+const escape = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+const rawHeadings = String(post?.body ?? "")
+  .replace(/^(```|~~~)[\s\S]*?^\1/gm, "") // 코드 블록 안의 # 줄은 제목이 아니다
+  .split("\n")
+  .map((l) => l.match(/^(#{1,6})\s+(.*?)\s*#*\s*$/))
+  .filter((m): m is RegExpMatchArray => !!m)
+  .map((m) => ({ depth: m[1].length, text: m[2] }));
+const mathHtml = (raw: string) =>
+  raw
+    .split(/(\$[^$]+\$)/)
+    .map((part) =>
+      part.startsWith("$") && part.endsWith("$") && part.length > 2
+        ? katex.renderToString(part.slice(1, -1), { throwOnError: false })
+        : escape(part.replace(/\*\*|__|`/g, "")),
+    )
+    .join("");
+
 const items = (headings as { depth: number; slug: string; text: string }[])
+  .map((h, i) => {
+    const raw = rawHeadings[i];
+    const html = raw && raw.depth === h.depth && raw.text.includes("$") ? mathHtml(raw.text) : undefined;
+    return { ...h, html };
+  })
   .filter((h) => h.depth >= min && h.depth <= max);
 ---
 
@@ -16,7 +43,7 @@ const items = (headings as { depth: number; slug: string; text: string }[])
         <ul class="toc-list mt-3 space-y-2 text-sm">
           {items.map((h) => (
             <li class={h.depth > min ? "toc-sub" : ""} style={`margin-left:${(h.depth - min) * 1}rem`}>
-              <a href={`#${h.slug}`}>{h.text}</a>
+              {h.html ? <a href={`#${h.slug}`} set:html={h.html} /> : <a href={`#${h.slug}`}>{h.text}</a>}
             </li>
           ))}
         </ul>
@@ -29,13 +56,22 @@ const items = (headings as { depth: number; slug: string; text: string }[])
         <ul class="toc-list space-y-2 text-sm">
           {items.map((h) => (
             <li class={h.depth > min ? "toc-sub" : ""} style={`margin-left:${(h.depth - min) * 1}rem`}>
-              <a
-                href={`#${h.slug}`}
-                data-toc-link={h.slug}
-                class="hover:text-text-dark dark:hover:text-darkmode-text-dark"
-              >
-                {h.text}
-              </a>
+              {h.html ? (
+                <a
+                  href={`#${h.slug}`}
+                  data-toc-link={h.slug}
+                  class="hover:text-text-dark dark:hover:text-darkmode-text-dark"
+                  set:html={h.html}
+                />
+              ) : (
+                <a
+                  href={`#${h.slug}`}
+                  data-toc-link={h.slug}
+                  class="hover:text-text-dark dark:hover:text-darkmode-text-dark"
+                >
+                  {h.text}
+                </a>
+              )}
             </li>
           ))}
         </ul>

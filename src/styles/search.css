@@ -1,39 +1,25 @@
-.search-modal {
-  @apply z-50 fixed top-0 left-0 w-full h-full flex items-start justify-center invisible opacity-0;
+/* 검색 페이지 (/search): 위에 둥근 검색 칸, 아래 결과 목록 */
+.search-page-form {
+  @apply flex h-14 items-center gap-3 rounded-2xl border border-border bg-body px-5 text-text-light transition-colors focus-within:border-text-dark dark:border-darkmode-border dark:bg-darkmode-body dark:text-darkmode-text-light dark:focus-within:border-darkmode-text-dark;
 }
-.search-modal.show {
-  @apply visible opacity-100;
+.search-page-input {
+  @apply h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-base text-text-dark outline-none placeholder:text-text-light focus:ring-0 dark:text-darkmode-text-dark dark:placeholder:text-darkmode-text-light;
 }
-.search-modal-overlay {
-  @apply fixed top-0 left-0 w-full h-full bg-black/30 backdrop-blur-[2px];
+/* 브라우저 기본 지우기(x) 대신 아래 버튼을 쓴다 */
+.search-page-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
 }
-/* 가운데 둥근 카드 하나: 위 검색 칸, 가운데 결과, 아래 단축키 */
-.search-wrapper {
-  @apply relative z-10 mt-[12vh] w-[620px] max-w-[94%] overflow-hidden rounded-2xl border border-border bg-white shadow-[0_24px_60px_-12px_rgba(0,0,0,0.25)] dark:border-darkmode-border dark:bg-darkmode-body;
+.search-page-clear {
+  @apply flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs text-text-light hover:bg-light dark:hover:bg-darkmode-light;
 }
-.search-wrapper-header {
-  @apply relative border-b border-border dark:border-darkmode-border;
+.search-page-count {
+  @apply mt-8 mb-1 px-3 text-sm text-text-light dark:text-darkmode-text-light;
 }
-.search-wrapper-header label {
-  @apply left-5 text-text-light dark:text-darkmode-text-light;
-}
-.search-wrapper-header-input {
-  @apply h-14 w-full border-0 bg-transparent pl-12 pr-5 text-base text-text-dark outline-none placeholder:text-text-light focus:ring-0 dark:text-darkmode-text-dark dark:placeholder:text-darkmode-text-light;
+.search-page-count strong {
+  @apply font-semibold text-text-dark dark:text-darkmode-text-dark;
 }
 .search-wrapper-body {
-  @apply max-h-[min(60vh,calc(100vh-260px))] overflow-y-auto p-2;
-}
-.search-wrapper-footer {
-  @apply hidden select-none items-center border-t border-border px-4 py-2.5 text-xs leading-none text-text-light md:flex dark:border-darkmode-border dark:text-darkmode-text-light;
-}
-.search-wrapper-footer kbd {
-  @apply mr-1 inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-border px-1 font-sans text-[11px] leading-none text-text-dark dark:border-darkmode-border dark:text-darkmode-text-dark;
-}
-.search-wrapper-footer span:not(:last-child) {
-  @apply mr-4;
-}
-.search-wrapper-footer span:last-child {
-  @apply ml-auto;
+  @apply mt-2;
 }
 .search-result-empty {
   @apply cursor-text select-none px-0 py-10 text-center text-sm text-text-light dark:text-darkmode-text-light;

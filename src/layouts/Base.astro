@@ -14,7 +14,6 @@ import {
 import { Font } from "astro:assets";
 import { ClientRouter } from "astro:transitions";
 import Announcement from "./helpers/Announcement";
-import SearchModal from "./helpers/SearchModal";
 
 // font families - extract font names for Font component (filter out type keys)
 const selfHosted: string[] = (theme.fonts as any).self_hosted ?? [];
@@ -175,7 +174,6 @@ const { title, meta_title, description, image, noindex, canonical } =
     }
     <Announcement client:only="react" />
     <Header />
-    <SearchModal client:only="react" />
     <main class="grow" id="main-content">
       <slot />
     </main>

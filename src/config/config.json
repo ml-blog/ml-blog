@@ -27,7 +27,7 @@
   },
   "params": {
     "contact_form_action": "#",
-    "copyright": "© 2026 ML Blog · Built on [Astroplate](https://github.com/zeon-studio/astroplate)"
+    "copyright": "© 2026 khroh · Built on [Astroplate](https://github.com/zeon-studio/astroplate)"
   },
   "navigation_button": {
     "enable": false,

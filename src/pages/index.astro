@@ -26,7 +26,7 @@ const authorMap = await getAuthorMap();
           <div class="flex flex-wrap gap-3">
             {
               banner.buttons.map((b) => (
-                <a class={`btn py-[6.55px] ${b.primary ? "btn-primary" : "btn-outline-primary"}`} href={b.link}>
+                <a class={`btn px-3.5 py-[5px] text-sm md:px-5 md:py-[6.55px] md:text-base ${b.primary ? "btn-primary" : "btn-outline-primary"}`} href={b.link}>
                   {b.label}
                 </a>
               ))
@@ -87,8 +87,8 @@ const authorMap = await getAuthorMap();
         {
           authors.map((a) => (
             <li>
-              <a href={`/crew/${a.id}`} class="group block w-[128px] text-center">
-                <AuthorAvatar id={a.id} name={a.data.title} class="mx-auto mb-3 h-[128px] w-[128px] transition group-hover:scale-105" />
+              <a href={`/crew/${a.id}`} class="group block w-[90px] text-center">
+                <AuthorAvatar id={a.id} name={a.data.title} class="mx-auto mb-3 h-[90px] w-[90px] transition group-hover:scale-105" />
                 <span class="block truncate font-semibold text-text-dark dark:text-darkmode-text-dark">{a.data.title}</span>
               </a>
             </li>

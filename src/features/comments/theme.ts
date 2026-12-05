@@ -3,8 +3,8 @@
 const GISCUS = "https://giscus.app";
 
 const PALETTE = {
-  light: { border: "#eaeaea", body: "#fff", text: "#040404", muted: "#717171", light: "#f6f6f6" },
-  dark: { border: "#3e3e3e", body: "#1c1c1c", text: "#fff", muted: "#b4afb6", light: "#222" },
+  light: { border: "#eaeaea", body: "#fff", text: "#040404", muted: "#717171", light: "#f6f6f6", focus: "#cfcfcf", ring: "rgba(0,0,0,0.04)" },
+  dark: { border: "#3e3e3e", body: "#1c1c1c", text: "#fff", muted: "#b4afb6", light: "#222", focus: "#5c5c5c", ring: "rgba(255,255,255,0.05)" },
 };
 
 const BUTTONS = {
@@ -17,7 +17,7 @@ main,body{background:transparent}
 .gsc-main{font-family:NanumSquare,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif}
 .gsc-reactions,.gsc-header,.gsc-comment-box-tabs,.gsc-comment-box-textarea-extras{display:none!important}
 .gsc-comment-box{border:1px solid ${c.border}!important;border-radius:14px!important;background:${c.body}!important;overflow:hidden;transition:border-color .15s}
-.gsc-comment-box:focus-within{border-color:${c.text}!important}
+.gsc-comment-box:focus-within{border-color:${c.focus}!important;box-shadow:0 0 0 3px ${c.ring}}
 .gsc-comment-box-main,.gsc-comment-box-write{padding:0!important;border:0!important;background:transparent!important}
 .gsc-comment-box-textarea{min-height:88px!important;padding:14px 16px 4px!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;font-size:14px!important;line-height:1.6!important;color:${c.text}!important;resize:none!important}
 .gsc-comment-box-textarea::placeholder{color:${c.muted}}

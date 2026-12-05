@@ -1,5 +1,7 @@
+/* 휴대폰도 데스크톱과 같은 기준 글자 크기(15.2px).
+   예전엔 휴대폰에서 12.16px 로 줄어, 본문(15.2px 고정)만 크고 작은 글씨·여백은 너무 작아졌다 */
 html {
-  @apply text-base-sm md:text-base;
+  @apply text-base;
 }
 
 body {

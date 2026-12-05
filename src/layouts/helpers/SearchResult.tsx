@@ -1,6 +1,12 @@
 import { plainify, titleify } from "@/lib/utils/textConverter";
 import React from "react";
 
+// 검색어에 . + ( 같은 글자가 있어도 그대로 찾도록 정규식 특수문자를 막는다
+export const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// 결과 묶음 이름 (search.json 의 group)
+const GROUP_NAMES: Record<string, string> = { blog: "논문 리뷰" };
+
 export interface ISearchItem {
   group: string;
   slug: string;
@@ -73,7 +79,7 @@ const SearchResult = ({
 
   // match marker
   const matchMarker = (text: string, substring: string) => {
-    const parts = text.split(new RegExp(`(${substring})`, "gi"));
+    const parts = text.split(new RegExp(`(${escapeRegExp(substring)})`, "gi"));
     return parts.map((part, index) =>
       part.toLowerCase() === substring.toLowerCase() ? (
         <mark key={index}>{part}</mark>
@@ -85,7 +91,7 @@ const SearchResult = ({
 
   // match underline
   const matchUnderline = (text: string, substring: string) => {
-    const parts = text?.split(new RegExp(`(${substring})`, "gi"));
+    const parts = text?.split(new RegExp(`(${escapeRegExp(substring)})`, "gi"));
     return parts?.map((part, index) =>
       part.toLowerCase() === substring.toLowerCase() ? (
         <span key={index} className="underline">
@@ -134,7 +140,7 @@ const SearchResult = ({
             finalResult.map((result) => (
               <div className="search-result-group" key={result.group}>
                 <p className="search-result-group-title">
-                  {titleify(result.group)}
+                  {GROUP_NAMES[result.group] ?? titleify(result.group)}
                 </p>
 
                 {result.groupItems.map((item) => (

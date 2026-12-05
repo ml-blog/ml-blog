@@ -1,0 +1,17 @@
+---
+// 🔍 검색 결과 페이지. 헤더의 돋보기(또는 Cmd/Ctrl+K)로 온다. 검색어는 주소 ?q= 에 남는다
+import Base from "@/layouts/Base.astro";
+import SearchPage from "@/layouts/helpers/SearchPage";
+import PageHeader from "@/partials/PageHeader.astro";
+---
+
+<Base title="Search" meta_title="검색" description="논문 리뷰를 제목·내용·분야·태그로 찾아요">
+  <PageHeader title="Search" raw description="논문 리뷰를 제목·내용·분야·태그로 찾아요" />
+  <section class="section pt-10">
+    <div class="container">
+      <div class="mx-auto max-w-3xl">
+        <SearchPage client:load />
+      </div>
+    </div>
+  </section>
+</Base>

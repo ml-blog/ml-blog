@@ -152,13 +152,14 @@ const { pathname } = Astro.url;
     <div class="order-1 ml-auto flex items-center md:order-2 lg:ml-0">
       {
         settings.search && (
-          <button
+          <a
+            href="/search"
             class="border-border text-text-dark hover:text-primary dark:border-darkmode-border mr-5 inline-block border-r pr-5 text-xl dark:text-white dark:hover:text-darkmode-primary"
-            aria-label="search"
-            data-search-trigger
+            aria-label="검색"
+            title="검색 (⌘K)"
           >
             <IoSearch />
-          </button>
+          </a>
         )
       }
       <ThemeSwitcher className="mr-5" />
@@ -179,3 +180,14 @@ const { pathname } = Astro.url;
     </div>
   </nav>
 </header>
+
+<script>
+  // Cmd/Ctrl+K: 검색 페이지로 (이미 검색 페이지면 검색 칸으로)
+  document.addEventListener("keydown", (e) => {
+    if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "k") return;
+    e.preventDefault();
+    const box = document.getElementById("searchPageInput");
+    if (box) box.focus();
+    else location.href = "/search";
+  });
+</script>
