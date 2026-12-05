@@ -87,9 +87,9 @@ const authorMap = await getAuthorMap();
         {
           authors.map((a) => (
             <li>
-              <a href={`/authors/${a.id}`} class="group block w-28">
+              <a href={`/authors/${a.id}`} class="group block w-[128px] text-center">
                 <AuthorAvatar id={a.id} name={a.data.title} class="mx-auto mb-3 h-[128px] w-[128px] transition group-hover:scale-105" />
-                <span class="font-semibold text-text-dark dark:text-darkmode-text-dark">{a.data.title}</span>
+                <span class="block truncate font-semibold text-text-dark dark:text-darkmode-text-dark">{a.data.title}</span>
               </a>
             </li>
           ))
