@@ -1,4 +1,5 @@
 ---
+import AuthorAvatar from "@/components/AuthorAvatar.astro";
 import ParticipantTheme from "@/components/ParticipantTheme.astro";
 import FeatureSlot from "@/features/FeatureSlot.astro";
 import { authorName, getAuthorMap } from "@/lib/authors";
@@ -7,7 +8,7 @@ import dateFormat from "@/lib/utils/dateFormat";
 import readingTime from "@/lib/utils/readingTime";
 import { humanize, markdownify, slugify } from "@/lib/utils/textConverter";
 import { render } from "astro:content";
-import { FaRegClock, FaRegFolder, FaRegUserCircle } from "react-icons/fa";
+import { FaRegClock, FaRegFolder } from "react-icons/fa";
 
 const COLLECTION_FOLDER = "blog";
 const { post } = Astro.props;
@@ -30,7 +31,7 @@ const slotProps = { post: current, posts, headings };
         <ul class="mb-6">
           <li class="mr-4 inline-block">
             <a href={`/authors/${author}`}>
-              <FaRegUserCircle className={"mr-2 -mt-1 inline-block"} />
+              <AuthorAvatar id={author} name={authorName(authors, author)} class="mr-1.5 -mt-1 inline-block h-6 w-6 align-middle" smooth />
               {authorName(authors, author)}
             </a>
           </li>
