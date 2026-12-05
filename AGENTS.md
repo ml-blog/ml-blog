@@ -23,6 +23,7 @@
 | 이번 주 논문 | `src/content/homepage/-index.md` 의 `this_week` |
 | 글 이미지 | 글 옆 `src/content/blog/<id>/img/` (본문에서는 `./img/파일.png`). 예전 글은 `public/images/posts/` + `/images/posts/파일.png` 도 그대로 된다 |
 | 형식 규칙 | `src/content.config.ts` (스키마), 사용법은 `README.md`, `src/participants/README.md` |
+| 디자인 규칙 (글자 크기·행간·색·여백·효과) | `DESIGN.md`. 화면 모양을 바꾸면 이 값을 따르고, 값이 바뀌면 같이 고친다 |
 
 ## 검토 순서
 
