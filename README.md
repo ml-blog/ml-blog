@@ -58,8 +58,8 @@
     <td align="center"><img src="public/avatars/round/thinker.png" width="72" height="72" alt="사색가" /><br /><code>thinker</code><br />사색가</td>
     <td align="center"><img src="public/avatars/round/sporty.png" width="72" height="72" alt="활동가" /><br /><code>sporty</code><br />활동가</td>
     <td align="center"><img src="public/avatars/round/explorer.png" width="72" height="72" alt="탐험가" /><br /><code>explorer</code><br />탐험가</td>
+    <td align="center"><img src="public/avatars/round/reader.png" width="72" height="72" alt="독서가" /><br /><code>reader</code><br />독서가</td>
     <td align="center"><img src="public/avatars/round/barista.png" width="72" height="72" alt="커피 한 잔" /><br /><code>barista</code><br />커피 한 잔</td>
-    <td align="center"><img src="public/avatars/round/hiker.png" width="72" height="72" alt="등산가" /><br /><code>hiker</code><br />등산가</td>
   </tr>
 </table>
 

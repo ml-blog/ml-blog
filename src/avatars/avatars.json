@@ -10,21 +10,21 @@
     {"id": "gray", "name": "회색", "color": "#ececef"}
   ],
   "avatars": [
-    {"id": "researcher", "name": "연구원", "bg": "#f2e7e4"},
-    {"id": "musician", "name": "음악가", "bg": "#e7e2f4"},
-    {"id": "scholar", "name": "모범생", "bg": "#e2ebe4"},
-    {"id": "clip", "name": "머리핀", "bg": "#f9e3e6"},
-    {"id": "hacker", "name": "해커", "bg": "#e7e2f4"},
-    {"id": "artist", "name": "예술가", "bg": "#faefe3"},
-    {"id": "student", "name": "학생", "bg": "#fbf0e4"},
-    {"id": "scientist", "name": "과학자", "bg": "#e9e4f5"},
-    {"id": "traveler", "name": "여행자", "bg": "#e0e6f2"},
-    {"id": "analyst", "name": "분석가", "bg": "#dfe6f2"},
-    {"id": "engineer", "name": "엔지니어", "bg": "#e9e4f6"},
-    {"id": "thinker", "name": "사색가", "bg": "#f6e0e3"},
-    {"id": "sporty", "name": "활동가", "bg": "#e4ece7"},
-    {"id": "explorer", "name": "탐험가", "bg": "#dfe6f2"},
-    {"id": "barista", "name": "커피 한 잔", "bg": "#faeee2"},
-    {"id": "hiker", "name": "등산가", "bg": "#e7eee4"}
+    {"id": "researcher", "name": "연구원", "bg": "#f4e9e5"},
+    {"id": "musician", "name": "음악가", "bg": "#e4dcfa"},
+    {"id": "scholar", "name": "모범생", "bg": "#dfece5"},
+    {"id": "clip", "name": "머리핀", "bg": "#fcdfe4"},
+    {"id": "hacker", "name": "해커", "bg": "#dae6f8"},
+    {"id": "artist", "name": "예술가", "bg": "#fef1e3"},
+    {"id": "student", "name": "학생", "bg": "#e6defb"},
+    {"id": "scientist", "name": "과학자", "bg": "#dce8f9"},
+    {"id": "traveler", "name": "여행자", "bg": "#d7e2f7"},
+    {"id": "analyst", "name": "분석가", "bg": "#fdf0dd"},
+    {"id": "engineer", "name": "엔지니어", "bg": "#dfeee3"},
+    {"id": "thinker", "name": "사색가", "bg": "#fbdde2"},
+    {"id": "sporty", "name": "활동가", "bg": "#e4f0ed"},
+    {"id": "explorer", "name": "탐험가", "bg": "#dbe7f9"},
+    {"id": "reader", "name": "독서가", "bg": "#fdece3"},
+    {"id": "barista", "name": "커피 한 잔", "bg": "#fef1e3"}
   ]
 }
